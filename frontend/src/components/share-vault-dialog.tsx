@@ -441,7 +441,7 @@ function ShareWithGroupForm({
   return (
     <form onSubmit={handleShareGroup} className="space-y-3">
       <div className="space-y-1.5">
-        <Label>{t('share-vault-dialog.seleziona-gruppo')}</Label>
+        <Label htmlFor="share-group">{t('share-vault-dialog.seleziona-gruppo')}</Label>
         {availableGroups.length === 0 ? (
           <div className="rounded-lg border border-dashed bg-muted/20 px-3 py-4 text-center text-xs text-muted-foreground">
             {t('share-vault-dialog.nessun-altro-gruppo-disponibile-da-aggiungere-pu')}</div>
@@ -452,7 +452,7 @@ function ShareWithGroupForm({
                 value={selectedGroupId}
                 onValueChange={setSelectedGroupId}
               >
-                <SelectTrigger className="flex-1">
+                <SelectTrigger id="share-group" className="flex-1">
                   <SelectValue placeholder={t('share-vault-dialog.scegli-un-gruppo')} />
                 </SelectTrigger>
                 <SelectContent>
