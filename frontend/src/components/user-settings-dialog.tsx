@@ -367,9 +367,7 @@ export function UserSettingsDialog({
       setDisplayName(null)
       api.setNewlyCreatedKey(null)
       mcp.setNewlyCreatedMcpKey(null)
-      security.setCurrentPassword('')
-      security.setNewPassword('')
-      security.setConfirmPassword('')
+      security.clearPasswordForm()
     }
     onOpenChange(nextOpen)
   }
@@ -917,6 +915,14 @@ function useSessionSecurity() {
 
   const newPwStrength = evaluatePasswordStrength(newPassword)
 
+  const clearPasswordForm = () => {
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setShowCurrentPw(false)
+    setShowNewPw(false)
+  }
+
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!currentPassword) {
@@ -946,9 +952,7 @@ function useSessionSecurity() {
         )
         return
       }
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
+      clearPasswordForm()
       toast.success(t('user-settings-dialog.password-aggiornata-con-successo'))
       if (revokeOthersOnPwChange) {
         await loadSessions()
@@ -976,6 +980,7 @@ function useSessionSecurity() {
   }
 
   return {
+    clearPasswordForm,
     setCurrentPassword,
     setNewPassword,
     setConfirmPassword,
@@ -1120,7 +1125,7 @@ function SecuritySettings({
           <div className="relative">
             <Input
               id="current-password"
-              type={security.showCurrentPw ? 'text' : t('user-settings-dialog.password')}
+              type={security.showCurrentPw ? 'text' : 'password'}
               value={security.currentPassword}
               onChange={(e) => security.setCurrentPassword(e.target.value)}
               placeholder={t('user-settings-dialog.inserisci-la-password-attuale')}
@@ -1151,7 +1156,7 @@ function SecuritySettings({
             <div className="relative">
               <Input
                 id="new-password"
-                type={security.showNewPw ? 'text' : t('user-settings-dialog.password')}
+                type={security.showNewPw ? 'text' : 'password'}
                 value={security.newPassword}
                 onChange={(e) => security.setNewPassword(e.target.value)}
                 placeholder={t('user-settings-dialog.minimo-8-caratteri')}
@@ -1181,7 +1186,7 @@ function SecuritySettings({
               {t('user-settings-dialog.conferma-nuova-password')}</Label>
             <Input
               id="confirm-password"
-              type={security.showNewPw ? 'text' : t('user-settings-dialog.password')}
+              type={security.showNewPw ? 'text' : 'password'}
               value={security.confirmPassword}
               onChange={(e) => security.setConfirmPassword(e.target.value)}
               placeholder={t('user-settings-dialog.ripeti-la-nuova-password')}

@@ -754,9 +754,9 @@ function useSharingDirectory(
   const setSelectedUserId = (requestedUserId: string) => {
     setDirectory((previous) => ({ ...previous, requestedUserId }))
   }
-  const [selectedGroupId, setSelectedGroupId] = useState('')
+  const [requestedGroupId, setSelectedGroupId] = useState('')
   const [groupRole, setGroupRole] = useState<'editor' | 'viewer'>('editor')
-  const [availableGroups, setAvailableGroups] = useState<GroupSummary[]>([])
+  const [groups, setGroups] = useState<GroupSummary[]>([])
 
   const isOwner = vault?.role === 'owner'
 
@@ -801,27 +801,21 @@ function useSharingDirectory(
   useEffect(() => {
     if (!open || !isOwner) return
     let active = true
-    vaultApi
-      .searchGroups('')
-      .then((list) => {
-        if (!active) return
-        const alreadyShared = new Set(
-          (vault?.shared_groups ?? []).map((sg) => sg.group_id),
-        )
-        const filtered = list.filter((g) => !alreadyShared.has(g.id))
-        setAvailableGroups(filtered)
-        setSelectedGroupId((prev) =>
-          filtered.some((g) => g.id === prev) ? prev : (filtered[0]?.id ?? ''),
-        )
-      })
-      .catch(() => {
-        // ignore group directory errors
-      })
-
+    vaultApi.searchGroups('').then(
+      (list) => { if (active) setGroups(list) },
+      () => { if (active) setGroups([]) },
+    )
     return () => {
       active = false
     }
-  }, [open, isOwner, vault?.shared_groups])
+  }, [open, isOwner])
+
+  const availableGroups = useMemo(() => {
+    const shared = new Set(vault?.shared_groups.map((group) => group.group_id))
+    return groups.filter((group) => !shared.has(group.id))
+  }, [groups, vault?.shared_groups])
+  const selectedGroupId = availableGroups.find((group) => group.id === requestedGroupId)?.id
+    ?? availableGroups[0]?.id ?? ''
 
   return {
     availableUsers,

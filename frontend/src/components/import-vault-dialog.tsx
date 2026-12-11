@@ -237,6 +237,7 @@ function ImportWizard({
             selectedProviderVisible={selectedProviderVisible}
             selectedProviderMeta={selectedProviderMeta}
             setProviderSearch={setProviderSearch}
+            disabled={upload.previewLoading}
             handleSelectProvider={upload.handleSelectProvider}
             providerId={providerId}
           />
@@ -311,8 +312,10 @@ function ImportProviders({
   selectedProviderMeta,
   setProviderSearch,
   handleSelectProvider,
+  disabled,
   providerId,
 }: {
+  disabled: boolean
   providerSearch: string
   filteredProviders: ImportProviderCatalogEntry[]
   selectedProviderVisible: boolean
@@ -356,6 +359,7 @@ function ImportProviders({
               type="button"
               variant="secondary"
               size="xs"
+              disabled={disabled}
               onClick={() => {
                 handleSelectProvider('generic_csv')
                 setProviderSearch('')
@@ -373,6 +377,7 @@ function ImportProviders({
                 <button
                   key={prov.id}
                   type="button"
+                  disabled={disabled}
                   aria-pressed={active}
                   onClick={() => handleSelectProvider(prov.id)}
                   className={cn(
@@ -453,6 +458,7 @@ function ImportFilePicker({
       <input
         ref={fileInputRef}
         type="file"
+        disabled={previewLoading}
         accept={selectedProviderMeta.accept}
         className="hidden"
         onChange={(e) => {
@@ -466,7 +472,8 @@ function ImportFilePicker({
 
       <div
         role="button"
-        tabIndex={0}
+        tabIndex={previewLoading ? -1 : 0}
+        aria-disabled={previewLoading}
         onClick={() => fileInputRef.current?.click()}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return
@@ -580,7 +587,7 @@ function ImportPreviewOptions({
             id="skip-duplicates"
             checked={skipDuplicates}
             onCheckedChange={handleToggleSkipDuplicates}
-            disabled={importing}
+            disabled={importing || previewLoading}
           />
           <Copy className="size-3.5 text-muted-foreground" />
           <Label
@@ -1029,7 +1036,7 @@ function ImportActions({
             type="button"
             variant="outline"
             onClick={() => setStep('select')}
-            disabled={importing}
+            disabled={importing || previewLoading}
           >
             {t('import-vault-dialog.indietro')}</Button>
           <Button
@@ -1289,81 +1296,60 @@ function useVaultImport(
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
 
-  const computeDefaultSelected = useCallback(
-    (items: ImportPreviewItem[], ignoreDupes: boolean): Set<number> => {
-      const next = new Set<number>()
-      for (const item of items) {
-        if (item.status === 'skipped') continue
-        if (ignoreDupes && item.is_duplicate) continue
-        next.add(item.index)
-      }
-      return next
-    },
-    [],
-  )
-
-  const runPreview = useCallback(
-    async (params: {
-      vaultId: string
-      provider: string
-      content: string
-      filename: string
-      useFolderAsTag: boolean
-      ignoreDupes: boolean
-      advanceStep?: boolean
-      preserveSelection?: boolean
-    }) => {
-      if (!params.vaultId || !params.content.trim()) return
-      setPreviewLoading(true)
-      setPreviewError(null)
-      try {
-        const res = await vaultApi.previewVaultImport(params.vaultId, {
-          provider: params.provider,
-          content: params.content,
-          filename: params.filename || undefined,
-          folder_as_tag: params.useFolderAsTag,
-        })
-        setPreview(res)
-        selection.setSelectedIndices((prev) => {
-          if (!params.preserveSelection) {
-            return computeDefaultSelected(res.items, params.ignoreDupes)
-          }
-          const preserved = new Set<number>()
-          for (const item of res.items) {
-            if (item.status === 'skipped') continue
-            if (params.ignoreDupes && item.is_duplicate) continue
-            if (prev.has(item.index)) {
-              preserved.add(item.index)
-            }
-          }
-          return preserved
-        })
-        selection.setFolderFilter((prev) => {
-          if (!prev) return null
-          if (prev === NO_FOLDER_FILTER && res.has_items_without_folder)
-            return prev
-          if (res.source_folders.includes(prev)) return prev
-          return null
-        })
-        if (params.advanceStep !== false) {
-          setStep('preview')
+  const runPreview = async ({
+    vaultId = targetVaultId,
+    provider = providerId,
+    filename = fileName,
+    useFolderAsTag = folderAsTag,
+    advanceStep = true,
+    preserveSelection = false,
+  }) => {
+    const content = fileContent.current
+    if (!vaultId || !content.trim()) return
+    setPreviewLoading(true)
+    setPreviewError(null)
+    try {
+      const res = await vaultApi.previewVaultImport(vaultId, {
+        provider,
+        content,
+        filename: filename || undefined,
+        folder_as_tag: useFolderAsTag,
+      })
+      setPreview(res)
+      selection.setSelectedIndices((prev) => {
+        const next = new Set<number>()
+        for (const item of res.items) {
+          if (!selection.isItemSelectable(item)) continue
+          if (!preserveSelection || prev.has(item.index)) next.add(item.index)
         }
-      } catch (err) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : t('import-vault-dialog.impossibile-analizzare-il-file-selezionato')
-        setPreviewError(msg)
-        setPreview(null)
-      } finally {
-        setPreviewLoading(false)
+        return next
+      })
+      selection.setFolderFilter((prev) => {
+        if (!prev) return null
+        if (prev === NO_FOLDER_FILTER && res.has_items_without_folder)
+          return prev
+        if (res.source_folders.includes(prev)) return prev
+        return null
+      })
+      if (advanceStep) {
+        setStep('preview')
       }
-    },
-    [computeDefaultSelected, selection.setSelectedIndices, selection.setFolderFilter],
-  )
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : t('import-vault-dialog.impossibile-analizzare-il-file-selezionato')
+      setPreviewError(msg)
+      setPreview(null)
+      setStep('select')
+    } finally {
+      setPreviewLoading(false)
+    }
+  }
 
   const handleFilePicked = async (file: File) => {
-    setPreviewError(null)
+    if (previewLoading) return
+    handleChangeFile()
     if (file.size === 0) {
       setPreviewError(t('import-vault-dialog.il-file-selezionato-e-vuoto'))
       return
@@ -1375,57 +1361,39 @@ function useVaultImport(
       return
     }
 
+    setPreviewLoading(true)
     let text = ''
     try {
       text = await file.text()
     } catch {
+      setPreviewLoading(false)
       setPreviewError(t('import-vault-dialog.impossibile-leggere-il-file-selezionato'))
       return
     }
 
     if (!text.trim()) {
+      setPreviewLoading(false)
       setPreviewError(t('import-vault-dialog.il-file-selezionato-non-contiene-dati-leggibili'))
       return
     }
 
     setFileName(file.name)
     fileContent.current = text
-    await runPreview({
-      vaultId: targetVaultId,
-      provider: providerId,
-      content: text,
-      filename: file.name,
-      useFolderAsTag: folderAsTag,
-      ignoreDupes: skipDuplicates,
-      advanceStep: true,
-    })
+    await runPreview({ filename: file.name })
   }
 
   const handleSelectProvider = (nextProviderId: string) => {
     setProviderId(nextProviderId)
     if (step === 'select' && fileContent.current) {
-      void runPreview({
-        vaultId: targetVaultId,
-        provider: nextProviderId,
-        content: fileContent.current,
-        filename: fileName,
-        useFolderAsTag: folderAsTag,
-        ignoreDupes: skipDuplicates,
-        advanceStep: true,
-      })
+      void runPreview({ provider: nextProviderId })
     }
   }
 
   const handleTargetVaultChange = (nextVaultId: string) => {
     setTargetVaultId(nextVaultId)
-    if (fileContent.current && (step === 'preview' || previewError)) {
+    if (fileContent.current) {
       void runPreview({
         vaultId: nextVaultId,
-        provider: providerId,
-        content: fileContent.current,
-        filename: fileName,
-        useFolderAsTag: folderAsTag,
-        ignoreDupes: skipDuplicates,
         advanceStep: step === 'preview' || Boolean(previewError),
       })
     }
@@ -1453,16 +1421,7 @@ function useVaultImport(
   const handleToggleFolderAsTag = (checked: boolean) => {
     setFolderAsTag(checked)
     if (fileContent.current && step === 'preview') {
-      void runPreview({
-        vaultId: targetVaultId,
-        provider: providerId,
-        content: fileContent.current,
-        filename: fileName,
-        useFolderAsTag: checked,
-        ignoreDupes: skipDuplicates,
-        advanceStep: false,
-        preserveSelection: true,
-      })
+      void runPreview({ useFolderAsTag: checked, advanceStep: false, preserveSelection: true })
     }
   }
 
@@ -1633,7 +1592,7 @@ function ImportPreview({
           size="xs"
           className="h-7 gap-1 text-xs"
           onClick={upload.handleChangeFile}
-          disabled={importing}
+          disabled={importing || upload.previewLoading}
         >
           <ArrowLeft className="size-3" />
           {t('import-vault-dialog.cambia-file')}</Button>

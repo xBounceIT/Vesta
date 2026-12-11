@@ -1111,6 +1111,7 @@ function WorkspaceDialogs({
       />
 
       <ShareVaultDialog
+        key={dialogs.shareVaultTarget?.id}
         open={Boolean(dialogs.shareVaultTarget)}
         onOpenChange={(open) => {
           if (!open) dialogs.setShareVaultTarget(null)

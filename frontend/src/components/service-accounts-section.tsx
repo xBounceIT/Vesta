@@ -65,7 +65,7 @@ interface ServiceAccountsSectionProps {
 type StatusFilter = '' | 'active' | 'disabled'
 
 interface RevealedSecretState {
-  accountName: string
+  accountId: string
   key: CreatedServiceAccountKey
 }
 
@@ -93,7 +93,7 @@ export function ServiceAccountsSection({
       return next
     })
     if (initialKey) {
-      keys.setRevealedSecret({ accountName: saved.name, key: initialKey })
+      keys.setRevealedSecret({ accountId: saved.id, key: initialKey })
     }
   }
 
@@ -107,9 +107,7 @@ export function ServiceAccountsSection({
       directory.updateAccounts((prev) => {
         return prev.filter((a) => a.id !== target.id)
       })
-      if (keys.revealedSecret?.accountName === target.name) {
-        keys.setRevealedSecret(null)
-      }
+      keys.setRevealedSecret((current) => current?.accountId === target.id ? null : current)
       toast.success(t('service-accounts-section.service-account-v0-eliminato', { v0: target.name }))
     } catch (err) {
       toast.error(
@@ -624,7 +622,7 @@ function CreatedAccountKeyBanner({
   setCopiedCurl,
   copiedCurl,
 }: {
-  revealedSecret: RevealedSecretState
+  revealedSecret: RevealedSecretState & { accountName: string }
   setRevealedSecret: React.Dispatch<React.SetStateAction<RevealedSecretState | null>>
   copyText: (text: string, label: string, onFlag?: (v: boolean) => void) => Promise<void>
   setCopiedSecret: React.Dispatch<React.SetStateAction<boolean>>
@@ -1036,8 +1034,11 @@ function useServiceAccountKeys(directory: ReturnType<typeof useServiceAccounts>,
   const [newKeyExpiry, setNewKeyExpiry] = useState('90')
   const [creatingKey, setCreatingKey] = useState(false)
 
-  const [revealedSecret, setRevealedSecret] =
-    useState<RevealedSecretState | null>(null)
+  const [createdKey, setRevealedSecret] = useState<RevealedSecretState | null>(null)
+  const account = createdKey && directory.accounts.find((item) => item.id === createdKey.accountId)
+  const revealedSecret = account && createdKey && account.keys.some((key) => key.id === createdKey.key.key.id)
+    ? { ...createdKey, accountName: account.name }
+    : null
   const [copiedSecret, setCopiedSecret] = useState(false)
   const [copiedCurl, setCopiedCurl] = useState(false)
 
@@ -1074,7 +1075,7 @@ function useServiceAccountKeys(directory: ReturnType<typeof useServiceAccounts>,
         )
       })
       setRevealedSecret({
-        accountName: keyDialogAccount.name,
+        accountId: keyDialogAccount.id,
         key: created,
       })
       toast.success(
@@ -1108,9 +1109,7 @@ function useServiceAccountKeys(directory: ReturnType<typeof useServiceAccounts>,
             : a,
         )
       })
-      if (revealedSecret?.key.key.id === key.id) {
-        setRevealedSecret(null)
-      }
+      setRevealedSecret((current) => current?.key.key.id === key.id ? null : current)
       toast.success(t('service-accounts-section.chiave-api-v0-revocata', { v0: key.name }))
     } catch (err) {
       toast.error(
