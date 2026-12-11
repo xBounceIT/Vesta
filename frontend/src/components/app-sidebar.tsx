@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Bot,
   ChevronDown,
@@ -474,29 +474,20 @@ export function AppSidebar({
     }
   }, [])
 
-  useEffect(() => {
-    if (!collapsedGroupIds) return
-    try {
-      localStorage.setItem(
-        COLLAPSED_GROUPS_STORAGE_KEY,
-        JSON.stringify([...collapsedGroupIds]),
-      )
-    } catch {
-      // ignora errori di scrittura dello storage
+  const toggleGroupCollapsed = (groupId: string) => {
+    const next = new Set(collapsedGroupIds)
+    if (next.has(groupId)) {
+      next.delete(groupId)
+    } else {
+      next.add(groupId)
     }
-  }, [collapsedGroupIds])
-
-  const toggleGroupCollapsed = useCallback((groupId: string) => {
-    setCollapsedGroupIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(groupId)) {
-        next.delete(groupId)
-      } else {
-        next.add(groupId)
-      }
-      return next
-    })
-  }, [])
+    setCollapsedGroupIds(next)
+    try {
+      localStorage.setItem(COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify([...next]))
+    } catch {
+      // The in-memory selection still works when browser storage is unavailable.
+    }
+  }
 
   const myVaults = vaults.filter((v) => !v.owner_group_id && !v.is_shared_with_me)
   // "Condivise con me": cartelle condivise con l'utente + tutte le cartelle dei gruppi
@@ -783,7 +774,7 @@ function AccountSidebarFooter({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top" className="w-56">
             <DropdownMenuLabel className="font-normal">
-              <div className="flex flex-col space-y-1">
+              <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium text-foreground">
                     {user.name}

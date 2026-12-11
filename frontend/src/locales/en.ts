@@ -188,6 +188,7 @@ export default {
     "disconnetti": "Sign out"
   },
   "audit-dialog": {
+    "load-failed": "Could not load the activity log.",
     "registro-attivita": "Activity log —",
     "cronologia-delle-modifiche-e-condivisioni-su-que": "History of changes and shares on this vault.",
     "nessuna-attivita-registrata-finora": "No activity recorded yet."
@@ -836,7 +837,7 @@ export default {
     "cerca-service-account-cartella-o-credenziale": "Search service account, vault or credential...",
     "cancella-ricerca": "Clear search",
     "nuovo-service-account": "New Service Account",
-    "chiave-api-generata-per": "API key generated for \"",
+    "chiave-api-generata-per": "API key generated for \"{{account}}\" — {{keyName}}",
     "copia-e-salva-subito-questa-chiave-api-per-motiv": "Copy and save this API key now: for security reasons it is shown",
     "ed-e-archiviata-esclusivamente-come-hash-sha-256": "and is stored exclusively as a SHA-256 hash.",
     "chiave-api-service-account": "Service Account API Key",

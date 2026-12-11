@@ -38,6 +38,8 @@ interface VaultDialogProps {
   onSaved: (vault: Vault) => void
 }
 
+const EMPTY_GROUPS: Group[] = []
+
 export function VaultDialog(props: VaultDialogProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -51,19 +53,16 @@ export function VaultDialog(props: VaultDialogProps) {
 function VaultForm({
   onOpenChange,
   editingVault,
-  groups = [],
+  groups = EMPTY_GROUPS,
   defaultOwnerGroupId = null,
   onSaved,
 }: VaultDialogProps) {
   const eligibleGroups = groups.filter((g) => g.my_role !== null)
-  const [defaults] = useState(() => vaultFormDefaults(editingVault, eligibleGroups, defaultOwnerGroupId))
-  const [name, setName] = useState(defaults.name)
-  const [description, setDescription] = useState(defaults.description)
-  const [icon, setIcon] = useState(defaults.icon)
-  const [color, setColor] = useState(defaults.color)
-  const [ownerType, setOwnerType] = useState<'personal' | 'group'>(defaults.ownerType)
-  const [ownerGroupId, setOwnerGroupId] = useState(defaults.ownerGroupId)
-  const [groupRole, setGroupRole] = useState<'editor' | 'viewer'>('editor')
+  const [draft, setDraft] = useState<VaultDraft>(() => vaultFormDefaults(editingVault, eligibleGroups, defaultOwnerGroupId))
+  const { name, description, icon, color, ownerType, ownerGroupId, groupRole } = draft
+  const updateDraft = (patch: Partial<VaultDraft>) => {
+    setDraft((previous) => ({ ...previous, ...patch }))
+  }
   const [submitting, setSubmitting] = useState(false)
 
   const selectedGroup = eligibleGroups.find((g) => g.id === ownerGroupId)
@@ -138,13 +137,11 @@ function VaultForm({
 
             {!editingVault && eligibleGroups.length > 0 && (
               <VaultOwnershipFields
-                setOwnerType={setOwnerType}
+                updateDraft={updateDraft}
                 ownerType={ownerType}
                 ownerGroupId={ownerGroupId}
                 eligibleGroups={eligibleGroups}
-                setOwnerGroupId={setOwnerGroupId}
                 groupRole={groupRole}
-                setGroupRole={setGroupRole}
                 selectedGroup={selectedGroup}
               />
             )}
@@ -155,8 +152,8 @@ function VaultForm({
                 id="vault-name"
                 placeholder={t('vault-dialog.es-infrastruttura-prod-team-marketing')}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoFocus
+                onChange={(e) => updateDraft({ name: e.target.value })}
+                data-initial-focus
                 required
               />
             </div>
@@ -167,7 +164,7 @@ function VaultForm({
                 id="vault-desc"
                 placeholder={t('vault-dialog.a-cosa-serve-questa-cartella')}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => updateDraft({ description: e.target.value })}
                 className="min-h-16"
               />
             </div>
@@ -177,7 +174,7 @@ function VaultForm({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>{t('vault-dialog.icona')}</Label>
-              <Select value={icon} onValueChange={setIcon}>
+              <Select value={icon} onValueChange={(icon) => updateDraft({ icon })}>
                 <SelectTrigger className="h-9 w-full text-xs">
                   <SelectValue placeholder={t('vault-dialog.seleziona-icona')} />
                 </SelectTrigger>
@@ -196,7 +193,7 @@ function VaultForm({
 
             <div className="space-y-2">
               <Label>{t('vault-dialog.colore')}</Label>
-              <VaultColorPicker value={color} onChange={setColor} />
+              <VaultColorPicker value={color} onChange={(color) => updateDraft({ color })} />
             </div>
           </div>
         </div>
@@ -222,22 +219,18 @@ function VaultForm({
 }
 
 function VaultOwnershipFields({
-  setOwnerType,
+  updateDraft,
   ownerType,
   ownerGroupId,
   eligibleGroups,
-  setOwnerGroupId,
   groupRole,
-  setGroupRole,
   selectedGroup,
 }: {
-  setOwnerType: React.Dispatch<React.SetStateAction<"personal" | "group">>
+  updateDraft: (patch: Partial<VaultDraft>) => void
   ownerType: "personal" | "group"
   ownerGroupId: string
   eligibleGroups: Group[]
-  setOwnerGroupId: React.Dispatch<React.SetStateAction<string>>
   groupRole: "editor" | "viewer"
-  setGroupRole: React.Dispatch<React.SetStateAction<"editor" | "viewer">>
   selectedGroup: Group | undefined
 }) {
   return (
@@ -246,7 +239,7 @@ function VaultOwnershipFields({
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => setOwnerType('personal')}
+          onClick={() => updateDraft({ ownerType: 'personal' })}
           className={cn(
             'flex cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors',
             ownerType === 'personal'
@@ -257,12 +250,7 @@ function VaultOwnershipFields({
           <User className="size-3.5" />{t('vault-dialog.a-mio-nome')}</button>
         <button
           type="button"
-          onClick={() => {
-            setOwnerType('group')
-            if (!ownerGroupId && eligibleGroups[0]) {
-              setOwnerGroupId(eligibleGroups[0].id)
-            }
-          }}
+          onClick={() => updateDraft({ ownerType: 'group', ownerGroupId: ownerGroupId || eligibleGroups[0]?.id || '' })}
           className={cn(
             'flex cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors',
             ownerType === 'group'
@@ -280,7 +268,7 @@ function VaultOwnershipFields({
               <Label className="text-xs">{t('vault-dialog.gruppo')}</Label>
               <Select
                 value={ownerGroupId}
-                onValueChange={setOwnerGroupId}
+                onValueChange={(ownerGroupId) => updateDraft({ ownerGroupId })}
               >
                 <SelectTrigger className="h-9 w-full text-xs">
                   <SelectValue placeholder={t('vault-dialog.seleziona-gruppo')} />
@@ -309,7 +297,7 @@ function VaultOwnershipFields({
               <Select
                 value={groupRole}
                 onValueChange={(v) =>
-                  setGroupRole(v as 'editor' | 'viewer')
+                  updateDraft({ groupRole: v as 'editor' | 'viewer' })
                 }
               >
                 <SelectTrigger className="h-9 w-full text-xs">
@@ -363,7 +351,17 @@ function VaultOwnerBadge({
   )
 }
 
-function vaultFormDefaults(vault: Vault | null | undefined, eligibleGroups: Group[], defaultGroupId: string | null) {
+interface VaultDraft {
+  name: string
+  description: string
+  icon: string
+  color: string
+  ownerType: 'group' | 'personal'
+  ownerGroupId: string
+  groupRole: 'editor' | 'viewer'
+}
+
+function vaultFormDefaults(vault: Vault | null | undefined, eligibleGroups: Group[], defaultGroupId: string | null): VaultDraft {
   if (vault) {
     return {
       name: vault.name,
@@ -372,7 +370,8 @@ function vaultFormDefaults(vault: Vault | null | undefined, eligibleGroups: Grou
       color: vault.color,
       ownerType: vault.owner_group_id ? 'group' : 'personal',
       ownerGroupId: vault.owner_group_id ?? '',
-    } as const
+      groupRole: 'editor',
+    }
   }
   const group = eligibleGroups.find((candidate) => candidate.id === defaultGroupId)
   return {
@@ -382,5 +381,6 @@ function vaultFormDefaults(vault: Vault | null | undefined, eligibleGroups: Grou
     color: group?.color ?? 'indigo',
     ownerType: group ? 'group' : 'personal',
     ownerGroupId: group?.id ?? eligibleGroups[0]?.id ?? '',
-  } as const
+    groupRole: 'editor',
+  }
 }

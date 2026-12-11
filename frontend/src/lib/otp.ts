@@ -415,13 +415,6 @@ function decodeBase32WithError(
   return { ok: true, normalized: withoutPad, bytes: new Uint8Array(out) }
 }
 
-export function decodeBase32(
-  raw: string,
-): { normalized: string; bytes: Uint8Array } | null {
-  const res = decodeBase32WithError(raw)
-  return res.ok ? { normalized: res.normalized, bytes: res.bytes } : null
-}
-
 function parseAlgorithm(raw: string): OtpAlgorithm | null {
   switch (raw.trim().toUpperCase()) {
     case '':
@@ -635,7 +628,7 @@ export function buildTotpStorageValue(params: {
   return `otpauth://totp/${encodedLabel}?${search.toString()}`
 }
 
-export function formatTotpCode(code: string): string {
+function formatTotpCode(code: string): string {
   if (code.length === 6) {
     return `${code.slice(0, 3)} ${code.slice(3)}`
   }

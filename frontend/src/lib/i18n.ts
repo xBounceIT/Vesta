@@ -10,7 +10,7 @@ import en from '@/locales/en'
 
 import it from '@/locales/it'
 
-export const SUPPORTED_LANGUAGES = [
+const SUPPORTED_LANGUAGES = [
   { code: 'it', label: 'Italiano' },
   { code: 'en', label: 'English' },
 ] as const
@@ -19,9 +19,9 @@ export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number]['code']
 
 export type LanguagePreference = LanguageCode | 'auto'
 
-export const LANGUAGE_STORAGE_KEY = 'vesta-language'
+const LANGUAGE_STORAGE_KEY = 'vesta-language'
 
-export const DEFAULT_LANGUAGE: LanguageCode = 'it'
+const DEFAULT_LANGUAGE: LanguageCode = 'it'
 
 declare global {
   interface Window {
@@ -49,7 +49,7 @@ function normalizeLanguageTag(tag: string | undefined | null): string {
 }
 
 /** Lingua decisa dalla request HTTP corrente (solo durante la SSR). */
-export function languageFromAcceptLanguage(
+function languageFromAcceptLanguage(
   header: string | null | undefined,
 ): LanguageCode {
   if (!header) return DEFAULT_LANGUAGE
@@ -74,7 +74,7 @@ function languageFromCurrentRequest(): LanguageCode | null {
  * Sul server (dove `navigator` di Node è finto) usa la lingua della request
  * HTTP corrente, oppure il default se non siamo dentro una request.
  */
-export function detectBrowserLanguage(): LanguageCode {
+function detectBrowserLanguage(): LanguageCode {
   if (typeof window === 'undefined') {
     return languageFromCurrentRequest() ?? DEFAULT_LANGUAGE
   }

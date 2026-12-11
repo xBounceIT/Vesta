@@ -145,19 +145,13 @@ function ImportWizard({
 
   const activePalette = getVaultColor(activeTargetVault.color)
 
-  const renderTargetVaultSelect = (options?: {
-    id?: string
-    triggerClassName?: string
-  }) => (
-    <ImportTargetSelect
-      options={options}
-      targetVaultId={targetVaultId}
-      handleTargetVaultChange={upload.handleTargetVaultChange}
-      previewLoading={upload.previewLoading}
-      importing={importing}
-      selectableVaults={selectableVaults}
-    />
-  )
+  const targetSelectProps = {
+    targetVaultId,
+    handleTargetVaultChange: upload.handleTargetVaultChange,
+    previewLoading: upload.previewLoading,
+    importing,
+    selectableVaults,
+  }
 
   return (
     <>
@@ -184,10 +178,7 @@ function ImportWizard({
               className="text-xs font-medium text-muted-foreground"
             >
               {t('import-vault-dialog.cartella-di-destinazione-1')}</Label>
-            {renderTargetVaultSelect({
-              id: 'import-target-vault',
-              triggerClassName: 'h-9 w-full',
-            })}
+            <ImportTargetSelect {...targetSelectProps} id="import-target-vault" triggerClassName="h-9 w-full" />
           </div>
 
           <div className="space-y-1.5">
@@ -232,9 +223,7 @@ function ImportWizard({
             <span>{t('import-vault-dialog.cartella-di-destinazione-2')}</span>
           </div>
 
-          {renderTargetVaultSelect({
-            triggerClassName: 'h-8 w-56',
-          })}
+          <ImportTargetSelect {...targetSelectProps} triggerClassName="h-8 w-56" />
         </div>
       )}
 
@@ -732,8 +721,10 @@ function ImportPreviewList({
             return (
               <div
                 key={item.index}
-                role={selectable ? 'button' : undefined}
-                tabIndex={selectable ? 0 : undefined}
+                role="checkbox"
+                aria-checked={checked}
+                aria-disabled={!selectable}
+                tabIndex={selectable ? 0 : -1}
                 onClick={() => selectable && toggleSingleItem(item)}
                 onKeyDown={(e) => {
                   if (
@@ -1189,9 +1180,9 @@ function useImportSelection(preview: ImportPreviewResponse | null, skipDuplicate
   }
 
   const effectiveSelectedIndices = useMemo(() => {
-    return folderScopedItems
-      .filter((item) => isItemSelectable(item) && selectedIndices.has(item.index))
-      .map((item) => item.index)
+    return folderScopedItems.flatMap((item) =>
+      isItemSelectable(item) && selectedIndices.has(item.index) ? [item.index] : [],
+    )
   }, [folderScopedItems, isItemSelectable, selectedIndices])
 
   return {
@@ -1218,17 +1209,16 @@ function useImportSelection(preview: ImportPreviewResponse | null, skipDuplicate
 }
 
 function ImportTargetSelect({
-  options,
+  id,
+  triggerClassName,
   targetVaultId,
   handleTargetVaultChange,
   previewLoading,
   importing,
   selectableVaults,
 }: {
-  options?: {
-    id?: string
-    triggerClassName?: string
-  }
+  id?: string
+  triggerClassName: string
   targetVaultId: string
   handleTargetVaultChange: (nextVaultId: string) => void
   previewLoading: boolean
@@ -1242,8 +1232,8 @@ function ImportTargetSelect({
       disabled={previewLoading || importing || selectableVaults.length === 0}
     >
       <SelectTrigger
-        id={options?.id}
-        className={cn('text-xs', options?.triggerClassName)}
+        id={id}
+        className={cn('text-xs', triggerClassName)}
       >
         <SelectValue placeholder={t('import-vault-dialog.seleziona-cartella')} />
       </SelectTrigger>

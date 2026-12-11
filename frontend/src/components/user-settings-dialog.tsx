@@ -259,9 +259,10 @@ function ScopedKeyCard({
   vaultMap: Map<string, Vault>
   onRevoke: () => void
 }) {
-  const scopedNames = item.vault_ids
-    .map((id) => vaultMap.get(id)?.name ?? id.slice(0, 8))
-    .filter(Boolean)
+  const scopedNames = item.vault_ids.flatMap((id) => {
+    const name = vaultMap.get(id)?.name ?? id.slice(0, 8)
+    return name ? [name] : []
+  })
 
   return (
     <div className="flex flex-col justify-between gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-center">
@@ -331,7 +332,8 @@ export function UserSettingsDialog({
   onUserUpdated,
   onSettingsUpdated,
 }: UserSettingsDialogProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab)
+  const [selectedTab, setSelectedTab] = useState<SettingsTab | null>(null)
+  const activeTab = selectedTab ?? initialTab
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   const [draftName, setDisplayName] = useState<string | null>(null)
@@ -359,14 +361,9 @@ export function UserSettingsDialog({
   }, [vaults])
 
   const prefs = useVaultPreferences(settings, open, onSettingsUpdated)
-  const wasOpen = useRef(false)
-  useEffect(() => {
-    if (open && !wasOpen.current) setActiveTab(initialTab)
-    wasOpen.current = open
-  }, [open, initialTab])
-
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
+      setSelectedTab(null)
       setDisplayName(null)
       api.setNewlyCreatedKey(null)
       mcp.setNewlyCreatedMcpKey(null)
@@ -462,7 +459,7 @@ export function UserSettingsDialog({
             value={activeTab}
             orientation="vertical"
             onValueChange={(v) => {
-              setActiveTab(v as SettingsTab)
+              setSelectedTab(v as SettingsTab)
               if (scrollContainerRef.current) {
                 scrollContainerRef.current.scrollTop = 0
               }
@@ -1806,34 +1803,29 @@ function McpKeySettings({
   )
 }
 
+function vaultPreferenceDraft(settings: UserSettings | null) {
+  return {
+    defaultVaultId: settings?.default_vault_id || AUTO_DEFAULT_VAULT,
+    length: settings?.password_generator_length ?? 20,
+    uppercase: settings?.password_generator_uppercase ?? true,
+    lowercase: settings?.password_generator_lowercase ?? true,
+    numbers: settings?.password_generator_numbers ?? true,
+    symbols: settings?.password_generator_symbols ?? true,
+  }
+}
+
 function useVaultPreferences(
   settings: UserSettings | null,
   open: boolean,
   onSettingsUpdated: (updated: UserSettings) => void,
 ) {
-  const wasOpenRef = useRef(false)
   const { theme, setTheme } = useTheme()
-
-  const settingsHydratedRef = useRef(false)
-
-  const [prefDefaultVaultId, setPrefDefaultVaultId] = useState<string>(
-    settings?.default_vault_id || AUTO_DEFAULT_VAULT,
-  )
-  const [prefLength, setPrefLength] = useState<number>(
-    settings?.password_generator_length ?? 20,
-  )
-  const [prefUpper, setPrefUpper] = useState<boolean>(
-    settings?.password_generator_uppercase ?? true,
-  )
-  const [prefLower, setPrefLower] = useState<boolean>(
-    settings?.password_generator_lowercase ?? true,
-  )
-  const [prefNumbers, setPrefNumbers] = useState<boolean>(
-    settings?.password_generator_numbers ?? true,
-  )
-  const [prefSymbols, setPrefSymbols] = useState<boolean>(
-    settings?.password_generator_symbols ?? true,
-  )
+  const wasOpen = useRef(false)
+  const hydrated = useRef(false)
+  const [draft, setDraft] = useState(() => vaultPreferenceDraft(settings))
+  const updateDraft = (patch: Partial<typeof draft>) => {
+    setDraft((previous) => ({ ...previous, ...patch }))
+  }
   const [savingPrefs, setSavingPrefs] = useState(false)
   const [previewSeed, setPreviewSeed] = useState(0)
   const [languagePref, setLanguagePrefState] = useState<LanguagePreference>(() =>
@@ -1846,50 +1838,27 @@ function useVaultPreferences(
   }
 
   useEffect(() => {
-    const justOpened = open && !wasOpenRef.current
-    const justClosed = !open && wasOpenRef.current
-    wasOpenRef.current = open
-
-    if (justOpened) {
-      setPrefDefaultVaultId(settings?.default_vault_id || AUTO_DEFAULT_VAULT)
-      setPrefLength(settings?.password_generator_length ?? 20)
-      setPrefUpper(settings?.password_generator_uppercase ?? true)
-      setPrefLower(settings?.password_generator_lowercase ?? true)
-      setPrefNumbers(settings?.password_generator_numbers ?? true)
-      setPrefSymbols(settings?.password_generator_symbols ?? true)
-      setLanguagePrefState(getLanguagePreference())
-      settingsHydratedRef.current = settings !== null
-    } else if (justClosed) {
-      settingsHydratedRef.current = false
+    const justOpened = open && !wasOpen.current
+    wasOpen.current = open
+    if (!open) {
+      hydrated.current = false
+      return
     }
-  }, [open, settings])
-
-  useEffect(() => {
-    if (open && settings && !settingsHydratedRef.current) {
-      setPrefDefaultVaultId(settings.default_vault_id || AUTO_DEFAULT_VAULT)
-      setPrefLength(settings.password_generator_length)
-      setPrefUpper(settings.password_generator_uppercase)
-      setPrefLower(settings.password_generator_lowercase)
-      setPrefNumbers(settings.password_generator_numbers)
-      setPrefSymbols(settings.password_generator_symbols)
-      settingsHydratedRef.current = true
+    if (justOpened) setLanguagePrefState(getLanguagePreference())
+    if (justOpened || (!hydrated.current && settings)) {
+      setDraft(vaultPreferenceDraft(settings))
+      hydrated.current = settings !== null
     }
   }, [open, settings])
 
   const previewPassword = useMemo(() => {
     void previewSeed
-    return generateSecurePassword({
-      length: prefLength,
-      uppercase: prefUpper,
-      lowercase: prefLower,
-      numbers: prefNumbers,
-      symbols: prefSymbols,
-    })
-  }, [prefLength, prefUpper, prefLower, prefNumbers, prefSymbols, previewSeed])
+    return generateSecurePassword(draft)
+  }, [draft, previewSeed])
 
   const handleSavePreferences = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!prefUpper && !prefLower && !prefNumbers && !prefSymbols) {
+    if (!draft.uppercase && !draft.lowercase && !draft.numbers && !draft.symbols) {
       toast.error(
         t('user-settings-dialog.seleziona-almeno-un-set-di-caratteri-per-il-gene'),
       )
@@ -1900,13 +1869,13 @@ function useVaultPreferences(
     try {
       const updated = await vaultApi.updateSettings({
         theme,
-        password_generator_length: prefLength,
-        password_generator_uppercase: prefUpper,
-        password_generator_lowercase: prefLower,
-        password_generator_numbers: prefNumbers,
-        password_generator_symbols: prefSymbols,
+        password_generator_length: draft.length,
+        password_generator_uppercase: draft.uppercase,
+        password_generator_lowercase: draft.lowercase,
+        password_generator_numbers: draft.numbers,
+        password_generator_symbols: draft.symbols,
         default_vault_id:
-          prefDefaultVaultId === AUTO_DEFAULT_VAULT ? '' : prefDefaultVaultId,
+          draft.defaultVaultId === AUTO_DEFAULT_VAULT ? '' : draft.defaultVaultId,
       })
       setTheme(updated.theme)
       onSettingsUpdated(updated)
@@ -1928,18 +1897,8 @@ function useVaultPreferences(
     setTheme,
     languagePref,
     handleLanguageChange,
-    prefDefaultVaultId,
-    setPrefDefaultVaultId,
-    prefLength,
-    setPrefLength,
-    prefUpper,
-    setPrefUpper,
-    prefLower,
-    setPrefLower,
-    prefNumbers,
-    setPrefNumbers,
-    prefSymbols,
-    setPrefSymbols,
+    draft,
+    updateDraft,
     previewPassword,
     setPreviewSeed,
     savingPrefs,
@@ -2057,8 +2016,8 @@ function PreferenceSettings({
           <Label htmlFor="pref-default-vault">
             {t('user-settings-dialog.cartella-predefinita-per-nuove-credenziali')}</Label>
           <Select
-            value={prefs.prefDefaultVaultId}
-            onValueChange={prefs.setPrefDefaultVaultId}
+            value={prefs.draft.defaultVaultId}
+            onValueChange={(defaultVaultId) => prefs.updateDraft({ defaultVaultId })}
           >
             <SelectTrigger id="pref-default-vault" className="w-full">
               <SelectValue placeholder={t('user-settings-dialog.seleziona-cartella-predefinita')} />
@@ -2090,18 +2049,19 @@ function PreferenceSettings({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <Label htmlFor="pref-pw-len">
-                {t('user-settings-dialog.lunghezza-predefinita')}</Label>
+              <Label asChild>
+                <span id="pref-pw-len-label">{t('user-settings-dialog.lunghezza-predefinita')}</span>
+              </Label>
               <span className="font-mono text-sm font-semibold">
-                {prefs.prefLength} {t('user-settings-dialog.caratteri')}</span>
+                {prefs.draft.length} {t('user-settings-dialog.caratteri')}</span>
             </div>
             <Slider
-              id="pref-pw-len"
+              aria-labelledby="pref-pw-len-label"
               min={8}
               max={64}
               step={1}
-              value={[prefs.prefLength]}
-              onValueChange={([len]) => prefs.setPrefLength(len)}
+              value={[prefs.draft.length]}
+              onValueChange={([length]) => prefs.updateDraft({ length })}
             />
           </div>
 
@@ -2109,29 +2069,29 @@ function PreferenceSettings({
             <label className="flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2">
               <span>{t('user-settings-dialog.lettere-maiuscole-a-z')}</span>
               <Switch
-                checked={prefs.prefUpper}
-                onCheckedChange={prefs.setPrefUpper}
+                checked={prefs.draft.uppercase}
+                onCheckedChange={(uppercase) => prefs.updateDraft({ uppercase })}
               />
             </label>
             <label className="flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2">
               <span>{t('user-settings-dialog.lettere-minuscole-a-z')}</span>
               <Switch
-                checked={prefs.prefLower}
-                onCheckedChange={prefs.setPrefLower}
+                checked={prefs.draft.lowercase}
+                onCheckedChange={(lowercase) => prefs.updateDraft({ lowercase })}
               />
             </label>
             <label className="flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2">
               <span>{t('user-settings-dialog.numeri-0-9')}</span>
               <Switch
-                checked={prefs.prefNumbers}
-                onCheckedChange={prefs.setPrefNumbers}
+                checked={prefs.draft.numbers}
+                onCheckedChange={(numbers) => prefs.updateDraft({ numbers })}
               />
             </label>
             <label className="flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2">
               <span>{t('user-settings-dialog.simboli')}</span>
               <Switch
-                checked={prefs.prefSymbols}
-                onCheckedChange={prefs.setPrefSymbols}
+                checked={prefs.draft.symbols}
+                onCheckedChange={(symbols) => prefs.updateDraft({ symbols })}
               />
             </label>
           </div>

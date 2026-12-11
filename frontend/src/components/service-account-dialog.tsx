@@ -112,10 +112,10 @@ function ServiceAccountForm({
       return
     }
     // One entry per line; the backend validates IP/CIDR format (400 on error).
-    const allowedIpCidrs = ipAllowlist
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
+    const allowedIpCidrs = ipAllowlist.split('\n').flatMap((line) => {
+      const cidr = line.trim()
+      return cidr ? [cidr] : []
+    })
 
     setSubmitting(true)
     try {
@@ -239,14 +239,14 @@ function ServiceAccountForm({
           </div>
 
           {isEditing && (
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-3.5 py-2.5 text-xs">
+            <label htmlFor="sa-active" className="flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-3.5 py-2.5 text-xs">
               <div>
                 <span className="font-medium text-foreground">
                   {t('service-account-dialog.service-account-attivo')}</span>
                 <p className="text-muted-foreground">
                   {t('service-account-dialog.disattivandolo-tutte-le-chiavi-api-associate-ven')}</p>
               </div>
-              <Switch checked={isActive} onCheckedChange={setIsActive} />
+              <Switch id="sa-active" checked={isActive} onCheckedChange={setIsActive} />
             </label>
           )}
 
@@ -624,7 +624,7 @@ function InitialKeyOptions({
     <>
       <Separator />
       <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-3.5">
-        <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+        <label htmlFor="sa-initial-key" className="flex cursor-pointer items-center justify-between gap-2 text-xs">
           <div>
             <span className="flex items-center gap-1.5 font-semibold text-foreground">
               <KeyRound className="size-3.5 text-primary sync-security:text-[#ff9c00]" />
@@ -632,7 +632,7 @@ function InitialKeyOptions({
             <p className="mt-0.5 text-muted-foreground">
               {t('service-account-dialog.potrai-comunque-generare-ruotare-o-revocare-altr')}</p>
           </div>
-          <Switch
+          <Switch id="sa-initial-key"
             checked={generateInitialKey}
             onCheckedChange={setGenerateInitialKey}
           />

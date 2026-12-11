@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Check, RefreshCw, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -29,16 +29,16 @@ export function PasswordGenerator({
   onSelect,
   defaultOptions = DEFAULT_PASSWORD_OPTIONS,
 }: PasswordGeneratorProps) {
-  const [options, setOptions] = useState<PasswordOptions>(defaultOptions)
-  const [generated, setGenerated] = useState(() =>
-    generateSecurePassword(defaultOptions),
-  )
+  const id = useId()
+  const [{ options, generated }, setGeneration] = useState(() => ({
+    options: defaultOptions,
+    generated: generateSecurePassword(defaultOptions),
+  }))
 
   const strength = evaluatePasswordStrength(generated)
 
   const regenerate = (next: PasswordOptions = options) => {
-    setOptions(next)
-    setGenerated(generateSecurePassword(next))
+    setGeneration({ options: next, generated: generateSecurePassword(next) })
   }
 
   return (
@@ -72,12 +72,13 @@ export function PasswordGenerator({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs">
-          <Label htmlFor="gen-length" className="text-xs">
-            {t('password-generator.lunghezza')}</Label>
+          <Label asChild className="text-xs">
+            <span id={`${id}-length-label`}>{t('password-generator.lunghezza')}</span>
+          </Label>
           <span className="font-mono font-semibold">{options.length}</span>
         </div>
         <Slider
-          id="gen-length"
+          aria-labelledby={`${id}-length-label`}
           min={10}
           max={40}
           step={1}
@@ -87,30 +88,34 @@ export function PasswordGenerator({
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 text-xs">
-        <label className="flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5">
+        <label htmlFor={`${id}-uppercase`} className="flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5">
           <span>A-Z</span>
           <Switch
+            id={`${id}-uppercase`}
             checked={options.uppercase}
             onCheckedChange={(v) => regenerate({ ...options, uppercase: v })}
           />
         </label>
-        <label className="flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5">
+        <label htmlFor={`${id}-lowercase`} className="flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5">
           <span>a-z</span>
           <Switch
+            id={`${id}-lowercase`}
             checked={options.lowercase}
             onCheckedChange={(v) => regenerate({ ...options, lowercase: v })}
           />
         </label>
-        <label className="flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5">
+        <label htmlFor={`${id}-numbers`} className="flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5">
           <span>0-9</span>
           <Switch
+            id={`${id}-numbers`}
             checked={options.numbers}
             onCheckedChange={(v) => regenerate({ ...options, numbers: v })}
           />
         </label>
-        <label className="flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5">
+        <label htmlFor={`${id}-symbols`} className="flex cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5">
           <span>!@#$</span>
           <Switch
+            id={`${id}-symbols`}
             checked={options.symbols}
             onCheckedChange={(v) => regenerate({ ...options, symbols: v })}
           />

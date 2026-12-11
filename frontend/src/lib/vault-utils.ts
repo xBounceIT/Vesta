@@ -279,11 +279,7 @@ export const VAULT_COLORS: Record<string, VaultColorPalette> = {
 
 const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 
-export function isHexColor(color: string): boolean {
-  return HEX_COLOR_RE.test(color.trim())
-}
-
-export function normalizeHexColor(color: string): string {
+function normalizeHexColor(color: string): string {
   const hex = color.trim().toLowerCase()
   if (/^#[0-9a-f]{3}$/.test(hex)) {
     return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`

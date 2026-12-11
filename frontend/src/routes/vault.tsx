@@ -96,7 +96,7 @@ function VaultWorkspace() {
   const [searchQuery, setSearchQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [sortBy, setSortBy] = useState<CredentialSortOption>('updated_desc')
-  const history = useCredentialAccessHistory()
+  const { lastAccessedMap, recordAccess } = useCredentialAccessHistory()
 
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false)
 
@@ -136,9 +136,9 @@ function VaultWorkspace() {
       setSelectedCredentialId(cred.id)
       setDetailClosed(false)
       setMobileDetailOpen(true)
-      history.recordAccess(cred.id)
+      recordAccess(cred.id)
     },
-    [history.recordAccess],
+    [recordAccess],
   )
 
   return (
@@ -283,7 +283,7 @@ function VaultWorkspace() {
                   credential={results.selectedCredential}
                   lastAccessedAt={
                     results.selectedCredential
-                      ? history.lastAccessedMap?.[results.selectedCredential.id]
+                      ? lastAccessedMap?.[results.selectedCredential.id]
                       : undefined
                   }
                   onEdit={(cred) => {
@@ -315,7 +315,7 @@ function VaultWorkspace() {
           await data.refreshData()
           setSelectedCredentialId(saved.id)
           setDetailClosed(false)
-          history.recordAccess(saved.id)
+          recordAccess(saved.id)
         }}
       />
     </SidebarProvider>
@@ -370,7 +370,7 @@ function useCredentialSearch(
       return true
     })
 
-    return [...matching].sort((a, b) => {
+    return matching.sort((a, b) => {
       switch (sortBy) {
         case 'created_desc':
           return (
@@ -485,10 +485,7 @@ function useDetailPaneResize(isCredentialView: boolean) {
       liveDetailWidthRef.current = startWidth
 
       setIsResizingDetail(true)
-      const prevCursor = document.body.style.cursor
-      const prevUserSelect = document.body.style.userSelect
-      document.body.style.cursor = 'col-resize'
-      document.body.style.userSelect = 'none'
+      document.body.classList.add('resizing-credential-pane')
 
       let rafId: number | null = null
       let latestClientX = startX
@@ -531,8 +528,7 @@ function useDetailPaneResize(isCredentialView: boolean) {
         window.removeEventListener('pointermove', onPointerMove)
         window.removeEventListener('pointerup', finishResize)
         window.removeEventListener('pointercancel', finishResize)
-        document.body.style.cursor = prevCursor
-        document.body.style.userSelect = prevUserSelect
+        document.body.classList.remove('resizing-credential-pane')
         dragCleanupRef.current = null
 
         setIsResizingDetail(false)
@@ -548,8 +544,7 @@ function useDetailPaneResize(isCredentialView: boolean) {
         window.removeEventListener('pointermove', onPointerMove)
         window.removeEventListener('pointerup', finishResize)
         window.removeEventListener('pointercancel', finishResize)
-        document.body.style.cursor = prevCursor
-        document.body.style.userSelect = prevUserSelect
+        document.body.classList.remove('resizing-credential-pane')
       }
 
       window.addEventListener('pointermove', onPointerMove)

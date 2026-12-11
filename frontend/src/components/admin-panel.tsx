@@ -516,10 +516,11 @@ function ActorColumnFilter({
     actorId: 'all',
     role: '',
   }
-  const setValue = (next: AuditActorFilterValue) => {
-    column.setFilterValue(
-      next.actorId === 'all' && !next.role ? undefined : next,
-    )
+  const updateFilter = (patch: Partial<AuditActorFilterValue>) => {
+    column.setFilterValue((previous: AuditActorFilterValue | undefined) => {
+      const next = { ...(previous ?? { actorId: 'all', role: '' }), ...patch }
+      return next.actorId === 'all' && !next.role ? undefined : next
+    })
   }
   const active = value.actorId !== 'all' || value.role !== ''
   return (
@@ -535,7 +536,7 @@ function ActorColumnFilter({
             <button
               key={pill.label}
               type="button"
-              onClick={() => setValue({ ...value, role: pill.value })}
+              onClick={() => updateFilter({ role: pill.value })}
               className={cn(
                 'flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
                 value.role === pill.value
@@ -552,7 +553,7 @@ function ActorColumnFilter({
         <div className="max-h-56 overflow-y-auto">
           <button
             type="button"
-            onClick={() => setValue({ ...value, actorId: 'all' })}
+            onClick={() => updateFilter({ actorId: 'all' })}
             className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted"
           >
             <Check
@@ -566,7 +567,7 @@ function ActorColumnFilter({
             <button
               key={actor.id}
               type="button"
-              onClick={() => setValue({ ...value, actorId: actor.id })}
+              onClick={() => updateFilter({ actorId: actor.id })}
               className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted"
             >
               <Check
@@ -597,10 +598,11 @@ function ActionColumnFilter({
     targetType: 'all',
     action: 'all',
   }
-  const setValue = (next: AuditActionFilterValue) => {
-    column.setFilterValue(
-      next.targetType === 'all' && next.action === 'all' ? undefined : next,
-    )
+  const updateFilter = (patch: Partial<AuditActionFilterValue>) => {
+    column.setFilterValue((previous: AuditActionFilterValue | undefined) => {
+      const next = { ...(previous ?? { targetType: 'all', action: 'all' }), ...patch }
+      return next.targetType === 'all' && next.action === 'all' ? undefined : next
+    })
   }
   const active = value.targetType !== 'all' || value.action !== 'all'
   return (
@@ -614,7 +616,7 @@ function ActionColumnFilter({
         <div className="mb-2.5 max-h-40 overflow-y-auto">
           <button
             type="button"
-            onClick={() => setValue({ targetType: 'all', action: 'all' })}
+            onClick={() => updateFilter({ targetType: 'all', action: 'all' })}
             className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted"
           >
             <Check
@@ -628,7 +630,7 @@ function ActionColumnFilter({
             <button
               key={opt.value}
               type="button"
-              onClick={() => setValue({ targetType: opt.value, action: 'all' })}
+              onClick={() => updateFilter({ targetType: opt.value, action: 'all' })}
               className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted"
             >
               <Check
@@ -646,7 +648,7 @@ function ActionColumnFilter({
         <div className="max-h-56 overflow-y-auto">
           <button
             type="button"
-            onClick={() => setValue({ ...value, action: 'all' })}
+            onClick={() => updateFilter({ action: 'all' })}
             className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted"
           >
             <Check
@@ -662,7 +664,7 @@ function ActionColumnFilter({
               <button
                 key={act}
                 type="button"
-                onClick={() => setValue({ ...value, action: act })}
+                onClick={() => updateFilter({ action: act })}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted"
               >
                 <Check
@@ -2120,15 +2122,20 @@ function useAdminGroupMembership(
 ) {
   const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null)
   const [memberSearch, setMemberSearch] = useState('')
-  const [memberSuggestions, setMemberSuggestions] = useState<UserSummary[]>([])
+  const [searchResult, setSearchResult] = useState<{
+    groupId: string
+    query: string
+    users: UserSummary[]
+  } | null>(null)
+  const memberSuggestions =
+    searchResult && searchResult.groupId === expandedGroupId && searchResult.query === memberSearch
+      ? searchResult.users
+      : []
   const [newMemberRole, setNewMemberRole] = useState<GroupRole>('member')
   const [busyGroupKey, setBusyGroupKey] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!expandedGroupId) {
-      setMemberSuggestions([])
-      return
-    }
+    if (!expandedGroupId) return
     let active = true
     const timer = setTimeout(async () => {
       try {
@@ -2138,12 +2145,13 @@ function useAdminGroupMembership(
         const memberKeys = new Set(
           (group?.members ?? []).map((m) => m.user_id ?? m.email.toLowerCase()),
         )
-        setMemberSuggestions(
-          users.filter(
-            (u) =>
-              !memberKeys.has(u.id) && !memberKeys.has(u.email.toLowerCase()),
+        setSearchResult({
+          groupId: expandedGroupId,
+          query: memberSearch,
+          users: users.filter((user) =>
+            !memberKeys.has(user.id) && !memberKeys.has(user.email.toLowerCase()),
           ),
-        )
+        })
       } catch {
         // ignore autocomplete errors
       }

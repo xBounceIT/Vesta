@@ -639,8 +639,10 @@ function CreatedAccountKeyBanner({
         <div className="flex items-center gap-2 text-sm font-semibold text-emerald-500 dark:text-emerald-400">
           <AlertTriangle className="size-4 shrink-0" />
           <span>
-            {t('service-accounts-section.chiave-api-generata-per')}{revealedSecret.accountName}" —{' '}
-            {revealedSecret.key.key.name}
+            {t('service-accounts-section.chiave-api-generata-per', {
+              account: revealedSecret.accountName,
+              keyName: revealedSecret.key.key.name,
+            })}
           </span>
         </div>
         <Button

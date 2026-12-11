@@ -41,12 +41,20 @@ function GroupForm({
   editingGroup,
   onSaved,
 }: GroupDialogProps) {
-  const [name, setName] = useState(editingGroup?.name ?? '')
-  const [description, setDescription] = useState(editingGroup?.description ?? '')
-  const [color, setColor] = useState(editingGroup?.color ?? 'indigo')
-  const [memberInput, setMemberInput] = useState('')
-  const [selectedMembers, setSelectedMembers] = useState<UserSummary[]>([])
-  const [suggestions, setSuggestions] = useState<UserSummary[]>([])
+  const [details, setDetails] = useState(() => ({
+    name: editingGroup?.name ?? '',
+    description: editingGroup?.description ?? '',
+    color: editingGroup?.color ?? 'indigo',
+  }))
+  const { name, description, color } = details
+  const updateDetails = (patch: Partial<typeof details>) => {
+    setDetails((previous) => ({ ...previous, ...patch }))
+  }
+  const [members, setMembers] = useState<{ query: string; selected: UserSummary[] }>({ query: '', selected: [] })
+  const { query: memberInput, selected: selectedMembers } = members
+  const [result, setResult] = useState<{ query: string; users: UserSummary[] } | null>(null)
+  const added = new Set(selectedMembers.map((user) => user.id))
+  const suggestions = result?.query === memberInput ? result.users.filter((user) => !added.has(user.id)) : []
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -56,8 +64,7 @@ function GroupForm({
       try {
         const users = await vaultApi.searchUsers(memberInput)
         if (!active) return
-        const added = new Set(selectedMembers.map((u) => u.id))
-        setSuggestions(users.filter((u) => !added.has(u.id)))
+        setResult({ query: memberInput, users })
       } catch {
         // ignore autocomplete errors
       }
@@ -67,17 +74,20 @@ function GroupForm({
       active = false
       clearTimeout(timer)
     }
-  }, [memberInput, selectedMembers, open, editingGroup])
+  }, [memberInput, open, editingGroup])
 
   const addMember = (user: UserSummary) => {
-    setSelectedMembers((prev) =>
-      prev.some((m) => m.id === user.id) ? prev : [...prev, user],
-    )
-    setMemberInput('')
+    setMembers(({ selected }) => ({
+      query: '',
+      selected: selected.some((member) => member.id === user.id) ? selected : [...selected, user],
+    }))
   }
 
   const removeMember = (userId: string) => {
-    setSelectedMembers((prev) => prev.filter((m) => m.id !== userId))
+    setMembers((previous) => ({
+      ...previous,
+      selected: previous.selected.filter((member) => member.id !== userId),
+    }))
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -140,15 +150,15 @@ function GroupForm({
               id="group-name"
               placeholder={t('group-dialog.es-devops-engineering-marketing')}
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoFocus
+              onChange={(e) => updateDetails({ name: e.target.value })}
+              data-initial-focus
               required
             />
           </div>
 
           <div className="space-y-2">
             <Label>{t('group-dialog.colore')}</Label>
-            <VaultColorPicker value={color} onChange={setColor} />
+            <VaultColorPicker value={color} onChange={(color) => updateDetails({ color })} />
           </div>
         </div>
 
@@ -158,7 +168,7 @@ function GroupForm({
             id="group-desc"
             placeholder={t('group-dialog.chi-fa-parte-di-questo-gruppo-o-quale-area-gesti')}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => updateDetails({ description: e.target.value })}
             className="min-h-16"
           />
         </div>
@@ -172,7 +182,10 @@ function GroupForm({
               type="text"
               placeholder={t('group-dialog.cerca-utenti-per-nome-o-email')}
               value={memberInput}
-              onChange={(e) => setMemberInput(e.target.value)}
+              onChange={(e) => {
+                const query = e.target.value
+                setMembers((previous) => ({ ...previous, query }))
+              }}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return
                 if (e.key === 'Enter') {

@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 let loaded = false
 
-export function loadServerEnv() {
+function loadServerEnv() {
   if (loaded) return
   loaded = true
   const envPath = resolve(process.cwd(), '.env')

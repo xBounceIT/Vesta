@@ -89,7 +89,7 @@ export interface Group {
   updated_at: string
 }
 
-export interface VaultGroupShare {
+interface VaultGroupShare {
   id: string
   vault_id: string
   group_id: string
@@ -101,7 +101,7 @@ export interface VaultGroupShare {
   created_at: string
 }
 
-export interface VaultMember {
+interface VaultMember {
   id: string
   vault_id: string
   user_id: string | null
@@ -202,7 +202,7 @@ export interface ImportProviderInfo {
   supports_folders: boolean
 }
 
-export type ImportDuplicateStrategy = 'skip' | 'import_all'
+type ImportDuplicateStrategy = 'skip' | 'import_all'
 
 export interface ImportPreviewItem {
   index: number
@@ -246,7 +246,7 @@ export interface ImportVaultPayload {
   selected_indices?: number[]
 }
 
-export interface ImportSkippedItem {
+interface ImportSkippedItem {
   index: number
   title: string
   reason: string
@@ -380,7 +380,7 @@ export interface CreatedServiceAccount {
   initial_key: CreatedServiceAccountKey | null
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   status: number
   code: string
 

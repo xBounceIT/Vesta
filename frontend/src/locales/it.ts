@@ -188,6 +188,7 @@ export default {
     "disconnetti": "Disconnetti"
   },
   "audit-dialog": {
+    "load-failed": "Impossibile caricare il registro attività.",
     "registro-attivita": "Registro attività —",
     "cronologia-delle-modifiche-e-condivisioni-su-que": "Cronologia delle modifiche e condivisioni su questa cartella.",
     "nessuna-attivita-registrata-finora": "Nessuna attività registrata finora."
@@ -836,7 +837,7 @@ export default {
     "cerca-service-account-cartella-o-credenziale": "Cerca service account, cartella o credenziale...",
     "cancella-ricerca": "Cancella ricerca",
     "nuovo-service-account": "Nuovo Service Account",
-    "chiave-api-generata-per": "Chiave API generata per \"",
+    "chiave-api-generata-per": "Chiave API generata per \"{{account}}\" — {{keyName}}",
     "copia-e-salva-subito-questa-chiave-api-per-motiv": "Copia e salva subito questa chiave API: per motivi di sicurezza viene mostrata",
     "ed-e-archiviata-esclusivamente-come-hash-sha-256": "ed è archiviata esclusivamente come hash SHA-256.",
     "chiave-api-service-account": "Chiave API Service Account",

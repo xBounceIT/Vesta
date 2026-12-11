@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   Check,
   Clock,
@@ -113,14 +113,6 @@ function CredentialPanel({
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [addingTag, setAddingTag] = useState(false)
   const [newTagValue, setNewTagValue] = useState('')
-  const tagInputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (addingTag) {
-      tagInputRef.current?.focus()
-    }
-  }, [addingTag])
-
   if (!credential) {
     return (
       <section className="hidden h-full w-full min-w-0 flex-col overflow-hidden border-l border-border/80 bg-card/20 sync-security:border-white/20 sync-security:bg-[#000c20] lg:flex">
@@ -298,7 +290,6 @@ function CredentialPanel({
             canWrite={canWrite}
             handleRemoveTag={handleRemoveTag}
             addingTag={addingTag}
-            tagInputRef={tagInputRef}
             newTagValue={newTagValue}
             setNewTagValue={setNewTagValue}
             handleCommitNewTag={handleCommitNewTag}
@@ -525,7 +516,6 @@ function CredentialTags({
   canWrite,
   handleRemoveTag,
   addingTag,
-  tagInputRef,
   newTagValue,
   setNewTagValue,
   handleCommitNewTag,
@@ -535,7 +525,6 @@ function CredentialTags({
   canWrite: boolean
   handleRemoveTag: (tagToRemove: string) => void
   addingTag: boolean
-  tagInputRef: React.RefObject<HTMLInputElement | null>
   newTagValue: string
   setNewTagValue: React.Dispatch<React.SetStateAction<string>>
   handleCommitNewTag: () => void
@@ -570,7 +559,7 @@ function CredentialTags({
         {canWrite &&
           (addingTag ? (
             <input
-              ref={tagInputRef}
+              ref={focusNewTag}
               type="text"
               value={newTagValue}
               onChange={(e) => setNewTagValue(e.target.value)}
@@ -1096,9 +1085,7 @@ function detailFields(credential: Credential, categoryConfig: CredentialCategory
 
   // Backwards compatibility for legacy items created before category-specific schemas
   const configuredCoreKeys = new Set(
-    categoryConfig.fields
-      .filter((f) => f.storage === 'core')
-      .map((f) => f.key),
+    categoryConfig.fields.flatMap((field) => field.storage === 'core' ? [field.key] : []),
   )
   const legacyCoreFallbacks: CredentialFieldDef[] = (
     [
@@ -1138,4 +1125,8 @@ function detailFields(credential: Credential, categoryConfig: CredentialCategory
 function credentialHref(value: string) {
   if (!value) return null
   return /^https?:\/\//i.test(value) ? value : `https://${value}`
+}
+
+function focusNewTag(input: HTMLInputElement | null) {
+  input?.focus()
 }

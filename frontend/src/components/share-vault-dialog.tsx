@@ -275,7 +275,7 @@ export function ShareVaultDialog({
                   role={role}
                   setRole={setRole}
                   submitting={submitting}
-                  users={directory.users}
+                  hasDirectoryUsers={directory.hasDirectoryUsers}
                 />
               ) : (
                 <ShareWithGroupForm
@@ -335,17 +335,17 @@ function ShareWithUserForm({
   role,
   setRole,
   submitting,
-  users,
+  hasDirectoryUsers,
 }: {
   handleShareUser: (e: React.FormEvent) => Promise<void>
   selectedUserId: string
-  setSelectedUserId: React.Dispatch<React.SetStateAction<string>>
+  setSelectedUserId: (userId: string) => void
   loadingUsers: boolean
   availableUsers: UserSummary[]
   role: "editor" | "viewer"
   setRole: React.Dispatch<React.SetStateAction<"editor" | "viewer">>
   submitting: boolean
-  users: UserSummary[]
+  hasDirectoryUsers: boolean
 }) {
   return (
     <form onSubmit={handleShareUser} className="space-y-3">
@@ -409,7 +409,7 @@ function ShareWithUserForm({
         </div>
         <p className="text-xs text-muted-foreground">
           {!loadingUsers && availableUsers.length === 0
-            ? users.length === 0
+            ? !hasDirectoryUsers
               ? t('share-vault-dialog.non-ci-sono-altri-utenti-registrati-disponibili-')
               : t('share-vault-dialog.tutti-gli-utenti-registrati-hanno-gia-accesso-di')
             : role === 'editor'
@@ -640,7 +640,7 @@ function SharedMembers({
       </div>
 
       {vault.members.length === 0 ? (
-        <p className="rounded-lg border border-dashed bg-muted/20 px-3 py-3 text-center text-xs text-muted-foreground">
+        <p className="rounded-lg border border-dashed bg-muted/20 p-3 text-center text-xs text-muted-foreground">
           {vault.owner_group_name
             ? t('share-vault-dialog.nessun-utente-individuale-extra-tutti-i-membri-d', { v0: vault.owner_group_name })
             : t('share-vault-dialog.nessun-membro-diretto-configurato')}
@@ -746,10 +746,14 @@ function useSharingDirectory(
   open: boolean,
   currentUserId: string,
 ) {
-  const [requestedUserId, setSelectedUserId] = useState('')
-
-  const [users, setUsers] = useState<UserSummary[]>([])
-  const [loadingUsers, setLoadingUsers] = useState(false)
+  const [directory, setDirectory] = useState<{
+    users: UserSummary[] | null
+    requestedUserId: string
+  }>({ users: null, requestedUserId: '' })
+  const { users, requestedUserId } = directory
+  const setSelectedUserId = (requestedUserId: string) => {
+    setDirectory((previous) => ({ ...previous, requestedUserId }))
+  }
   const [selectedGroupId, setSelectedGroupId] = useState('')
   const [groupRole, setGroupRole] = useState<'editor' | 'viewer'>('editor')
   const [availableGroups, setAvailableGroups] = useState<GroupSummary[]>([])
@@ -757,24 +761,18 @@ function useSharingDirectory(
   const isOwner = vault?.role === 'owner'
 
   useEffect(() => {
-    setSelectedUserId('')
     if (!open || !isOwner) return
 
     let active = true
-    setLoadingUsers(true)
+    setDirectory({ users: null, requestedUserId: '' })
     vaultApi
       .searchUsers()
-      .then((list) => {
-        if (!active) return
-        setUsers(list)
-      })
       .catch(() => {
-        if (!active) return
-        setUsers([])
-        toast.error(t('share-vault-dialog.errore-nel-caricamento-degli-utenti'))
+        if (active) toast.error(t('share-vault-dialog.errore-nel-caricamento-degli-utenti'))
+        return []
       })
-      .finally(() => {
-        if (active) setLoadingUsers(false)
+      .then((users) => {
+        if (active) setDirectory({ users, requestedUserId: '' })
       })
 
     return () => {
@@ -783,16 +781,14 @@ function useSharingDirectory(
   }, [open, isOwner, vault?.id])
 
   const availableUsers = useMemo(() => {
-    const memberUserIds = new Set(
-      (vault?.members ?? [])
-        .map((m) => m.user_id)
-        .filter((id): id is string => Boolean(id)),
-    )
-    const memberEmails = new Set(
-      (vault?.members ?? []).map((m) => m.email.toLowerCase()),
-    )
+    const memberUserIds = new Set<string>()
+    const memberEmails = new Set<string>()
+    for (const member of vault?.members ?? []) {
+      if (member.user_id) memberUserIds.add(member.user_id)
+      memberEmails.add(member.email.toLowerCase())
+    }
 
-    return users.filter(
+    return (users ?? []).filter(
       (u) =>
         u.id !== currentUserId &&
         !memberUserIds.has(u.id) &&
@@ -835,8 +831,8 @@ function useSharingDirectory(
     availableGroups,
     groupRole,
     isOwner,
-    loadingUsers,
-    users,
+    loadingUsers: open && isOwner && users === null,
+    hasDirectoryUsers: Boolean(users?.length),
     setSelectedGroupId,
     setGroupRole,
   }

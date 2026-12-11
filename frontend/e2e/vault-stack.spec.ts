@@ -3,8 +3,8 @@ import { expect, test } from './browser-fixture'
 
 test('local sessions persist their own credentials through the vault proxy', async ({ page, browser }) => {
   const title = 'Synthetic browser fixture credential'
-  const password = 'synthetic-stack-password-only'
-  const credentialPassword = 'synthetic-vault-item-only'
+  const password = randomUUID()
+  const credentialPassword = randomUUID()
   const suffix = randomUUID()
   const ownerEmail = `owner-${suffix}@fixture.example.test`
 
@@ -43,13 +43,17 @@ test('local sessions persist their own credentials through the vault proxy', asy
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/vault$/)
-  await expect(page.getByText(title, { exact: true })).toBeVisible()
+  await page.getByText(title, { exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit credential' })
+  await expect(editor.getByLabel('Password', { exact: true })).toHaveValue(credentialPassword)
+  await editor.getByRole('button', { name: 'Cancel' }).click()
 
   const cleanContext = await browser.newContext({ baseURL: origin })
   try {
     const reader = await cleanContext.request.post('/api/auth/sign-up/email', {
       headers: { Origin: origin },
-      data: { name: 'Fixture Reader', email: `reader-${suffix}@fixture.example.test`, password },
+      data: { name: 'Fixture Reader', email: `reader-${suffix}@fixture.example.test`, password: randomUUID() },
     })
     expect(reader.ok()).toBe(true)
     const readerVaults = await cleanContext.request.get('/api/v1/vaults')

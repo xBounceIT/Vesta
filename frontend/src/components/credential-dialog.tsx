@@ -221,26 +221,23 @@ function CredentialForm({
     }
   }
 
-  const renderTotpEditor = (options?: { allowCollapse?: boolean }) => (
-    <TotpEditor
-      options={options}
-      extraValues={extraValues}
-      revealedFields={revealedFields}
-      title={title}
-      setExtraValues={setExtraValues}
-      setOtpPeriodDraft={setOtpPeriodDraft}
-      setOtpAdvancedOpen={setOtpAdvancedOpen}
-      otpAdvancedOpen={otpAdvancedOpen}
-      setShowOptionalOtp={setShowOptionalOtp}
-      toggleReveal={toggleReveal}
-      otpPeriodDraft={otpPeriodDraft}
-    />
-  )
+  const totpEditorProps = {
+    extraValues,
+    revealedFields,
+    title,
+    setExtraValues,
+    setOtpPeriodDraft,
+    setOtpAdvancedOpen,
+    otpAdvancedOpen,
+    setShowOptionalOtp,
+    toggleReveal,
+    otpPeriodDraft,
+  }
 
   const renderField = (field: CredentialFieldDef) => (
     <CredentialFieldInput key={field.key}
       field={field}
-      renderTotpEditor={renderTotpEditor}
+      totpEditorProps={totpEditorProps}
       getFieldValue={getFieldValue}
       revealedFields={revealedFields}
       editingCredential={editingCredential}
@@ -285,7 +282,7 @@ function CredentialForm({
               placeholder={t('credential-dialog.es-aws-console-github-passkey-identita-mario-ros')}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              autoFocus
+              data-initial-focus
               required
             />
           </div>
@@ -298,7 +295,7 @@ function CredentialForm({
             {!hasCategoryTotpField &&
               (showOptionalOtp || Boolean(extraValues.totp?.trim()) ? (
                 <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
-                  {renderTotpEditor({ allowCollapse: true })}
+                  <TotpEditor {...totpEditorProps} allowCollapse />
                 </div>
               ) : (
                 <Button
@@ -609,7 +606,7 @@ function AddCustomFieldDialog({
                   confirmAddField()
                 }
               }}
-              autoFocus
+              data-initial-focus
             />
           </div>
         </div>
@@ -636,7 +633,7 @@ function AddCustomFieldDialog({
 }
 
 function TotpEditor({
-  options,
+  allowCollapse,
   extraValues,
   revealedFields,
   title,
@@ -648,7 +645,7 @@ function TotpEditor({
   toggleReveal,
   otpPeriodDraft,
 }: {
-  options?: { allowCollapse?: boolean }
+  allowCollapse?: boolean
   extraValues: Record<string, string>
   revealedFields: Record<string, boolean>
   title: string
@@ -713,7 +710,7 @@ function TotpEditor({
               )}
               {t('credential-dialog.parametri-avanzati')}</Button>
           )}
-          {options?.allowCollapse && !trimmedTotp && (
+          {allowCollapse && !trimmedTotp && (
             <Button
               type="button"
               variant="ghost"
@@ -763,7 +760,7 @@ function TotpEditor({
 
 function CredentialFieldInput({
   field,
-  renderTotpEditor,
+  totpEditorProps,
   getFieldValue,
   revealedFields,
   editingCredential,
@@ -777,7 +774,7 @@ function CredentialFieldInput({
   strength,
 }: {
   field: CredentialFieldDef
-  renderTotpEditor: (options?: { allowCollapse?: boolean }) => React.ReactElement
+  totpEditorProps: React.ComponentProps<typeof TotpEditor>
   getFieldValue: (field: CredentialFieldDef) => string
   revealedFields: Record<string, boolean>
   editingCredential: Credential | null | undefined
@@ -791,7 +788,7 @@ function CredentialFieldInput({
   strength: PasswordStrength
 }) {
   if (field.type === 'totp') {
-    return renderTotpEditor()
+    return <TotpEditor {...totpEditorProps} />
   }
   const fieldId = `cred-field-${field.key}`
   const value = getFieldValue(field)
@@ -1207,27 +1204,22 @@ function useCustomFieldDraft(editingCredential: Credential | null | undefined, s
     setAddFieldType('text')
   }
 
-  const buildPayloadCustomFields = (): CustomField[] =>
-    customFields
-      .map(({ field_type, label, value, linked_id }) => ({ field_type, label: label.trim(), value, linked_id }))
-      .filter((f) => f.label.length > 0)
-      .map((f) => {
-        if (f.field_type === 'checkbox') {
-          return {
-            ...f,
-            value: f.value === 'true' ? 'true' : 'false',
-            linked_id: undefined,
-          }
-        }
-        if (f.field_type === 'linked') {
-          return {
-            ...f,
-            value: '',
-            linked_id: f.linked_id ?? LINKED_ID_USERNAME,
-          }
-        }
-        return { ...f, linked_id: undefined }
-      })
+  const buildPayloadCustomFields = (): CustomField[] => {
+    const fields: CustomField[] = []
+    for (const field of customFields) {
+      const label = field.label.trim()
+      if (!label) continue
+      const { field_type, value, linked_id } = field
+      if (field_type === 'checkbox') {
+        fields.push({ field_type, label, value: value === 'true' ? 'true' : 'false' })
+      } else if (field_type === 'linked') {
+        fields.push({ field_type, label, value: '', linked_id: linked_id ?? LINKED_ID_USERNAME })
+      } else {
+        fields.push({ field_type, label, value })
+      }
+    }
+    return fields
+  }
 
   return {
     buildPayloadCustomFields,
@@ -1340,9 +1332,7 @@ function credentialPayload({
   customFields: CustomField[]
 }) {
   const activeCoreKeys = new Set(
-    categoryConfig.fields
-      .filter((f) => f.storage === 'core')
-      .map((f) => f.key),
+    categoryConfig.fields.flatMap((field) => field.storage === 'core' ? [field.key] : []),
   )
 
   const payloadFields: Record<string, string> = {}
