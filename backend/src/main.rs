@@ -547,14 +547,19 @@ mod tests {
         let cred = read_json(res).await;
         let cred_id = cred["id"].as_str().unwrap().to_string();
 
-        // Verify password is encrypted at rest in Postgres
-        let raw_cipher: (String,) =
-            sqlx::query_as("SELECT password_ciphertext FROM credentials WHERE id = $1")
-                .bind(&cred_id)
-                .fetch_one(&db)
-                .await
-                .unwrap();
-        assert!(!raw_cipher.0.contains("UltraSecret"));
+        // The DTO defaults to empty if either half of a stored pair is missing.
+        let (password_cipher, empty_fields): (String, bool) = sqlx::query_as(
+            "SELECT password_ciphertext,
+                    extra_fields_ciphertext = '' AND extra_fields_nonce = ''
+                    AND custom_fields_ciphertext = '' AND custom_fields_nonce = ''
+             FROM credentials WHERE id = $1",
+        )
+        .bind(&cred_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert!(!password_cipher.contains("UltraSecret"));
+        assert!(empty_fields);
         assert_eq!(cred["fields"], json!({}));
         assert_eq!(cred["custom_fields"], json!([]));
 
@@ -2781,6 +2786,7 @@ mod tests {
             .as_str()
             .unwrap()
             .to_string();
+        assert!(rest_secret.starts_with("ve_live_"));
 
         // List MCP keys hides secret and requires session auth
         let res = app
