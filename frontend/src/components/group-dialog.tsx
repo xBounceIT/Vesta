@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { UserCheck, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { VaultColorPicker } from '@/components/vault-color-picker'
 import { vaultApi, type Group, type UserSummary } from '@/lib/api'
+import { useGroupMemberSuggestions } from '@/hooks/use-group-member-suggestions'
 import { t } from '@/lib/i18n'
 
 interface GroupDialogProps {
@@ -52,29 +53,8 @@ function GroupForm({
   }
   const [members, setMembers] = useState<{ query: string; selected: UserSummary[] }>({ query: '', selected: [] })
   const { query: memberInput, selected: selectedMembers } = members
-  const [result, setResult] = useState<{ query: string; users: UserSummary[] } | null>(null)
-  const added = new Set(selectedMembers.map((user) => user.id))
-  const suggestions = result?.query === memberInput ? result.users.filter((user) => !added.has(user.id)) : []
+  const suggestions = useGroupMemberSuggestions(open && !editingGroup ? memberInput : null, selectedMembers)
   const [submitting, setSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (!open || editingGroup) return
-    let active = true
-    const timer = setTimeout(async () => {
-      try {
-        const users = await vaultApi.searchUsers(memberInput)
-        if (!active) return
-        setResult({ query: memberInput, users })
-      } catch {
-        // ignore autocomplete errors
-      }
-    }, 150)
-
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [memberInput, open, editingGroup])
 
   const addMember = (user: UserSummary) => {
     setMembers(({ selected }) => ({

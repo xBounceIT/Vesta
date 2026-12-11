@@ -1,6 +1,6 @@
 import { MemberIdentity } from '@/components/member-identity'
 import type { VaultColorPalette } from '@/lib/vault-utils'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   ChevronRight,
   Crown,
@@ -40,6 +40,7 @@ import {
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { getVaultColor } from '@/lib/vault-utils'
+import { useGroupMemberSuggestions } from '@/hooks/use-group-member-suggestions'
 import { t } from '@/lib/i18n'
 
 interface GroupDetailPanelProps {
@@ -69,12 +70,12 @@ export function GroupDetailPanel({
 }: GroupDetailPanelProps) {
   const [memberSearch, setMemberSearch] = useState('')
   const [role, setRole] = useState<GroupRole>('member')
-  const [suggestions, setSuggestions] = useState<UserSummary[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null)
 
   const palette = getVaultColor(group.color)
   const canManage = group.can_manage
+  const suggestions = useGroupMemberSuggestions(canManage ? memberSearch : null, group.members)
 
   const ownedVaults = useMemo(
     () => vaults.filter((v) => v.owner_group_id === group.id),
@@ -104,33 +105,6 @@ export function GroupDetailPanel({
     () => group.members.find((m) => m.user_id === currentUserId) ?? null,
     [group.members, currentUserId],
   )
-
-  useEffect(() => {
-    if (!canManage) return
-    let active = true
-    const timer = setTimeout(async () => {
-      try {
-        const users = await vaultApi.searchUsers(memberSearch)
-        if (!active) return
-        const memberKeys = new Set(
-          group.members.map((m) => m.user_id ?? m.email.toLowerCase()),
-        )
-        setSuggestions(
-          users.filter(
-            (u) =>
-              !memberKeys.has(u.id) && !memberKeys.has(u.email.toLowerCase()),
-          ),
-        )
-      } catch {
-        // ignore autocomplete errors
-      }
-    }, 150)
-
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [memberSearch, canManage, group.members])
 
   const handleAddMember = async (user: UserSummary) => {
     setSubmitting(true)
@@ -655,7 +629,7 @@ function AddGroupMember({
               if (e.nativeEvent.isComposing) return
               if (e.key === 'Enter') {
                 e.preventDefault()
-                if (suggestions.length > 0) {
+                if (!submitting && suggestions.length > 0) {
                   handleAddMember(suggestions[0])
                 }
               }

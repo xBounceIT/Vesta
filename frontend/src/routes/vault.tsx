@@ -212,6 +212,7 @@ function VaultWorkspace() {
         ) : activeGroup ? (
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <GroupDetailPanel
+              key={activeGroup.id}
               group={activeGroup}
               vaults={data.vaults}
               currentUserId={data.currentUser.id}

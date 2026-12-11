@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from './browser-fixture'
 
-test('local sessions persist their own credentials through the vault proxy', async ({ page, browser }) => {
+test('local sessions persist their own credentials and group searches show current matches', async ({ page, browser }) => {
   const title = 'Synthetic browser fixture credential'
   const password = randomUUID()
   const credentialPassword = randomUUID()
   const suffix = randomUUID()
   const ownerEmail = `owner-${suffix}@fixture.example.test`
+  const readerEmail = `reader-${suffix}@fixture.example.test`
 
   await page.goto('/vault')
   await expect(page).toHaveURL(/\/login$/)
@@ -53,7 +54,7 @@ test('local sessions persist their own credentials through the vault proxy', asy
   try {
     const reader = await cleanContext.request.post('/api/auth/sign-up/email', {
       headers: { Origin: origin },
-      data: { name: 'Fixture Reader', email: `reader-${suffix}@fixture.example.test`, password: randomUUID() },
+      data: { name: 'Fixture Reader', email: readerEmail, password: randomUUID() },
     })
     expect(reader.ok()).toBe(true)
     const readerVaults = await cleanContext.request.get('/api/v1/vaults')
@@ -66,4 +67,30 @@ test('local sessions persist their own credentials through the vault proxy', asy
   } finally {
     await cleanContext.close()
   }
+
+  await page.getByRole('button', { name: 'New group', exact: true }).click()
+  const group = page.getByRole('dialog', { name: 'New group' })
+  await group.getByLabel('Group name').fill(`Directory ${suffix}`)
+  await group.getByLabel('Add initial members (optional)').fill(readerEmail)
+  await group.getByRole('button', { name: /Fixture Reader/ }).click()
+  await group.getByRole('button', { name: 'Remove Fixture Reader' }).click()
+  await group.getByRole('button', { name: 'Create group' }).click()
+  const search = page.getByLabel('Add member from the platform')
+  const suggestion = page.getByRole('button', { name: /Fixture Reader/ })
+  await search.fill(readerEmail)
+  await expect(suggestion).toBeVisible()
+
+  // A new query must clear previous choices before the debounced lookup starts.
+  await search.fill('absent-fixture')
+  expect(await suggestion.count()).toBe(0)
+
+  await search.fill(readerEmail)
+  await expect(suggestion).toBeVisible()
+  const added = page.waitForResponse((res) =>
+    res.request().method() === 'POST' && res.url().endsWith('/members'))
+  await search.press('Enter')
+  expect((await added).ok()).toBe(true)
+  await expect(search).toHaveValue('')
+  await expect(suggestion).toHaveCount(0)
+  await expect(page.getByText(readerEmail, { exact: true })).toBeVisible()
 })

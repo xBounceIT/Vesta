@@ -95,6 +95,7 @@ import {
   getInitials,
   getVaultColor,
 } from '@/lib/vault-utils'
+import { useGroupMemberSuggestions } from '@/hooks/use-group-member-suggestions'
 import { t } from '@/lib/i18n'
 
 export type AdminPanelTab = 'users' | 'groups' | 'service-accounts' | 'audit'
@@ -2122,46 +2123,13 @@ function useAdminGroupMembership(
 ) {
   const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null)
   const [memberSearch, setMemberSearch] = useState('')
-  const [searchResult, setSearchResult] = useState<{
-    groupId: string
-    query: string
-    users: UserSummary[]
-  } | null>(null)
-  const memberSuggestions =
-    searchResult && searchResult.groupId === expandedGroupId && searchResult.query === memberSearch
-      ? searchResult.users
-      : []
+  const expandedGroup = adminGroups.find((group) => group.id === expandedGroupId)
+  const memberSuggestions = useGroupMemberSuggestions(
+    expandedGroup ? memberSearch : null,
+    expandedGroup?.members ?? [],
+  )
   const [newMemberRole, setNewMemberRole] = useState<GroupRole>('member')
   const [busyGroupKey, setBusyGroupKey] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!expandedGroupId) return
-    let active = true
-    const timer = setTimeout(async () => {
-      try {
-        const users = await vaultApi.searchUsers(memberSearch)
-        if (!active) return
-        const group = adminGroups.find((g) => g.id === expandedGroupId)
-        const memberKeys = new Set(
-          (group?.members ?? []).map((m) => m.user_id ?? m.email.toLowerCase()),
-        )
-        setSearchResult({
-          groupId: expandedGroupId,
-          query: memberSearch,
-          users: users.filter((user) =>
-            !memberKeys.has(user.id) && !memberKeys.has(user.email.toLowerCase()),
-          ),
-        })
-      } catch {
-        // ignore autocomplete errors
-      }
-    }, 150)
-
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [memberSearch, expandedGroupId, adminGroups])
 
   const handleAdminAddGroupMember = async (user: UserSummary, group: Group) => {
     setBusyGroupKey(`add:${group.id}`)
@@ -2294,7 +2262,7 @@ function AdminGroupMembership({
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Enter') {
               e.preventDefault()
-              if (memberSuggestions.length > 0) {
+              if (busyGroupKey !== `add:${g.id}` && memberSuggestions.length > 0) {
                 handleAdminAddGroupMember(
                   memberSuggestions[0],
                   g,

@@ -71,6 +71,13 @@ test('manage a group, vault, CSV import, scoped service account and preferences'
   await expect(sharing.getByText('Loading users...')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
+  await page.getByRole('button', { name: 'Groups', exact: true }).click()
+  await page.getByPlaceholder('Search group by name, description or member...').fill('Synthetic workspace group')
+  await page.getByRole('button', { name: 'Members', exact: true }).click()
+  const lookup = page.waitForResponse((res) => res.url().endsWith('/api/v1/users?q=workspace'))
+  await page.getByPlaceholder('Search user by name or email...').fill('workspace')
+  expect((await lookup).ok()).toBe(true)
+
   await page.getByRole('button', { name: 'Service Account', exact: true }).click()
   await page.getByRole('button', { name: 'New Service Account' }).click()
   const account = page.getByRole('dialog', { name: 'New Service Account' })
