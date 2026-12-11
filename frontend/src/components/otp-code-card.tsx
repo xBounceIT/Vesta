@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Check, Copy, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
-import { generateTotp, parseTotpConfig } from '@/lib/otp'
+import { type TotpResult, generateTotp, parseTotpConfig } from '@/lib/otp'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 
@@ -13,7 +13,11 @@ interface OtpCodeCardProps {
   className?: string
 }
 
-export function OtpCodeCard({
+export function OtpCodeCard(props: OtpCodeCardProps) {
+  return <OtpDisplay key={props.totpValue} {...props} />
+}
+
+function OtpDisplay({
   totpValue,
   label = t('otp-code-card.codice-otp-2fa'),
   compact = false,
@@ -29,14 +33,6 @@ export function OtpCodeCard({
 
   const copyCodeTimerRef = useRef<number | null>(null)
   const copySecretTimerRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    setNowMs(Date.now())
-    setCopiedCode(false)
-    setCopiedSecret(false)
-    setSecretExpanded(false)
-    setSecretRevealed(false)
-  }, [totpValue])
 
   useEffect(() => {
     if (!parsed.ok) return
@@ -138,15 +134,6 @@ export function OtpCodeCard({
     parsed.config.digits !== 6 ||
     parsed.config.period !== 30
 
-  const isExpiringSoon = otp.remainingSeconds <= 5
-  const isCritical = otp.remainingSeconds <= 2
-
-  const radius = compact ? 13 : 15
-  const viewBoxSize = compact ? 32 : 36
-  const center = viewBoxSize / 2
-  const circumference = 2 * Math.PI * radius
-  const dashOffset = circumference * (1 - otp.progress)
-
   return (
     <div className={cn('min-w-0 space-y-1.5', className)}>
       <div className="flex items-center justify-between gap-2">
@@ -178,177 +165,255 @@ export function OtpCodeCard({
         )}
       </div>
 
-      <div className="relative overflow-hidden rounded-lg border border-border/70 bg-card/50 sync-security:border-white/15 sync-security:bg-[#0e1b33]">
-        <div
+      <CurrentOtpCode
+        compact={compact}
+        otp={otp}
+        handleCopyCode={handleCopyCode}
+        parsed={parsed}
+        copiedCode={copiedCode}
+      />
+
+      {/* Expandable Configured Secret / URI */}
+      {showSecretToggle && secretExpanded && (
+        <OtpSecret
+          secretRevealed={secretRevealed}
+          totpValue={totpValue}
+          setSecretRevealed={setSecretRevealed}
+          handleCopySecret={handleCopySecret}
+          copiedSecret={copiedSecret}
+        />
+      )}
+    </div>
+  )
+}
+
+function OtpCountdown({
+  otp,
+  isCritical,
+  isExpiringSoon,
+  compact,
+}: {
+  otp: TotpResult
+  isCritical: boolean
+  isExpiringSoon: boolean
+  compact: boolean
+}) {
+  const radius = compact ? 13 : 15
+  const viewBoxSize = compact ? 32 : 36
+  const center = viewBoxSize / 2
+  const circumference = 2 * Math.PI * radius
+  const dashOffset = circumference * (1 - otp.progress)
+
+  return (
+    <div
+      className="relative flex shrink-0 items-center justify-center"
+      style={{ width: viewBoxSize, height: viewBoxSize }}
+      title={t('otp-code-card.valido-per-altri-v0-s', { v0: otp.remainingSeconds })}
+    >
+      <svg
+        width={viewBoxSize}
+        height={viewBoxSize}
+        viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
+        className="-rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          strokeWidth="2.5"
+          className="stroke-border/60 sync-security:stroke-white/15"
+        />
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
           className={cn(
-            'flex items-center justify-between gap-3 px-3.5',
-            compact ? 'py-2' : 'py-2.5',
+            'transition-[stroke-dashoffset,stroke] duration-200 ease-linear',
+            isCritical
+              ? 'stroke-destructive'
+              : isExpiringSoon
+                ? 'stroke-amber-500'
+                : 'stroke-primary sync-security:stroke-[#ff9c00]',
           )}
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            {/* Circular Countdown Ring */}
-            <div
-              className="relative flex shrink-0 items-center justify-center"
-              style={{ width: viewBoxSize, height: viewBoxSize }}
-              title={t('otp-code-card.valido-per-altri-v0-s', { v0: otp.remainingSeconds })}
-            >
-              <svg
-                width={viewBoxSize}
-                height={viewBoxSize}
-                viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
-                className="-rotate-90"
-                aria-hidden="true"
-              >
-                <circle
-                  cx={center}
-                  cy={center}
-                  r={radius}
-                  fill="none"
-                  strokeWidth="2.5"
-                  className="stroke-border/60 sync-security:stroke-white/15"
-                />
-                <circle
-                  cx={center}
-                  cy={center}
-                  r={radius}
-                  fill="none"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={dashOffset}
-                  className={cn(
-                    'transition-[stroke-dashoffset,stroke] duration-200 ease-linear',
-                    isCritical
-                      ? 'stroke-destructive'
-                      : isExpiringSoon
-                        ? 'stroke-amber-500'
-                        : 'stroke-primary sync-security:stroke-[#ff9c00]',
-                  )}
-                />
-              </svg>
-              <span
-                className={cn(
-                  'absolute font-mono text-[11px] font-bold tabular-nums',
-                  isCritical
-                    ? 'text-destructive'
-                    : isExpiringSoon
-                      ? 'text-amber-500 dark:text-amber-400'
-                      : 'text-foreground/90',
-                )}
-              >
-                {otp.remainingSeconds}
-              </span>
-            </div>
+        />
+      </svg>
+      <span
+        className={cn(
+          'absolute font-mono text-[11px] font-bold tabular-nums',
+          isCritical
+            ? 'text-destructive'
+            : isExpiringSoon
+              ? 'text-amber-500 dark:text-amber-400'
+              : 'text-foreground/90',
+        )}
+      >
+        {otp.remainingSeconds}
+      </span>
+    </div>
+  )
+}
 
-            {/* Live OTP Code (click to copy) */}
-            <button
-              type="button"
-              onClick={handleCopyCode}
-              className="group min-w-0 cursor-pointer text-left focus-visible:outline-none"
-              title={t('otp-code-card.clicca-per-copiare-il-codice-otp')}
-            >
-              <span
-                data-testid="otp-live-code"
-                className={cn(
-                  'block whitespace-nowrap font-mono font-bold tabular-nums transition-colors',
-                  otp.digits >= 8
-                    ? 'text-xl tracking-[0.12em]'
-                    : compact
-                      ? 'text-xl tracking-[0.16em]'
-                      : 'text-2xl tracking-[0.16em]',
-                  isCritical
-                    ? 'text-destructive'
-                    : isExpiringSoon
-                      ? 'text-amber-500 dark:text-amber-400'
-                      : 'text-foreground group-hover:text-primary sync-security:text-[#ff9c00] sync-security:group-hover:text-white',
-                )}
-              >
-                {otp.formattedCode}
-              </span>
-              {(parsed.config.issuer || parsed.config.label) && (
-                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                  {parsed.config.issuer || parsed.config.label}
-                </span>
-              )}
-            </button>
-          </div>
+function CurrentOtpCode({
+  compact,
+  otp,
+  handleCopyCode,
+  parsed,
+  copiedCode,
+}: {
+  compact: boolean
+  otp: TotpResult
+  handleCopyCode: () => Promise<void>
+  parsed: Extract<ReturnType<typeof parseTotpConfig>, { ok: true }>
+  copiedCode: boolean
+}) {
+  const isExpiringSoon = otp.remainingSeconds <= 5
+  const isCritical = otp.remainingSeconds <= 2
 
+  return (
+    <div className="relative overflow-hidden rounded-lg border border-border/70 bg-card/50 sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+      <div
+        className={cn(
+          'flex items-center justify-between gap-3 px-3.5',
+          compact ? 'py-2' : 'py-2.5',
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          {/* Circular Countdown Ring */}
+          <OtpCountdown
+            otp={otp}
+            isCritical={isCritical}
+            isExpiringSoon={isExpiringSoon}
+            compact={compact}
+          />
+
+          {/* Live OTP Code (click to copy) */}
           <button
             type="button"
             onClick={handleCopyCode}
-            aria-label={t('otp-code-card.copia-codice-otp')}
-            title={t('otp-code-card.copia-codice-otp')}
-            className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground sync-security:border-white/15 sync-security:bg-[#000c20]/70 sync-security:hover:border-[#ff9c00]/60 sync-security:hover:text-[#ff9c00]"
+            className="group min-w-0 cursor-pointer text-left focus-visible:outline-none"
+            title={t('otp-code-card.clicca-per-copiare-il-codice-otp')}
           >
-            {copiedCode ? (
-              <>
-                <Check className="size-3.5 text-emerald-400" />
-                <span className="text-emerald-500 dark:text-emerald-400">
-                  {t('otp-code-card.copiato')}</span>
-              </>
-            ) : (
-              <>
-                <Copy className="size-3.5" />
-                <span>{t('otp-code-card.copia')}</span>
-              </>
+            <span
+              data-testid="otp-live-code"
+              className={cn(
+                'block whitespace-nowrap font-mono font-bold tabular-nums transition-colors',
+                otp.digits >= 8
+                  ? 'text-xl tracking-[0.12em]'
+                  : compact
+                    ? 'text-xl tracking-[0.16em]'
+                    : 'text-2xl tracking-[0.16em]',
+                isCritical
+                  ? 'text-destructive'
+                  : isExpiringSoon
+                    ? 'text-amber-500 dark:text-amber-400'
+                    : 'text-foreground group-hover:text-primary sync-security:text-[#ff9c00] sync-security:group-hover:text-white',
+              )}
+            >
+              {otp.formattedCode}
+            </span>
+            {(parsed.config.issuer || parsed.config.label) && (
+              <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                {parsed.config.issuer || parsed.config.label}
+              </span>
             )}
           </button>
         </div>
 
-        {/* Bottom Countdown Progress Bar */}
-        <div className="h-1 w-full bg-border/40 sync-security:bg-white/10">
-          <div
-            className={cn(
-              'h-full transition-[width,background-color] duration-200 ease-linear',
-              isCritical
-                ? 'bg-destructive'
-                : isExpiringSoon
-                  ? 'bg-amber-500'
-                  : 'bg-primary sync-security:bg-[#ff9c00]',
-            )}
-            style={{ width: `${Math.round(otp.progress * 100)}%` }}
-          />
-        </div>
+        <button
+          type="button"
+          onClick={handleCopyCode}
+          aria-label={t('otp-code-card.copia-codice-otp')}
+          title={t('otp-code-card.copia-codice-otp')}
+          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground sync-security:border-white/15 sync-security:bg-[#000c20]/70 sync-security:hover:border-[#ff9c00]/60 sync-security:hover:text-[#ff9c00]"
+        >
+          {copiedCode ? (
+            <>
+              <Check className="size-3.5 text-emerald-400" />
+              <span className="text-emerald-500 dark:text-emerald-400">
+                {t('otp-code-card.copiato')}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="size-3.5" />
+              <span>{t('otp-code-card.copia')}</span>
+            </>
+          )}
+        </button>
       </div>
 
-      {/* Expandable Configured Secret / URI */}
-      {showSecretToggle && secretExpanded && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 sync-security:border-white/10 sync-security:bg-[#000c20]/60">
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-medium text-muted-foreground uppercase">
-              {t('otp-code-card.segreto-configurato')}</p>
-            <span className="mt-0.5 block truncate font-mono text-xs text-foreground/90">
-              {secretRevealed ? totpValue.trim() : '••••••••••••••••••••••••'}
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setSecretRevealed((prev) => !prev)}
-              className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-              title={secretRevealed ? t('otp-code-card.nascondi-segreto') : t('otp-code-card.mostra-segreto')}
-            >
-              {secretRevealed ? (
-                <EyeOff className="size-3.5" />
-              ) : (
-                <Eye className="size-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleCopySecret}
-              className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-              title={t('otp-code-card.copia-segreto-otp')}
-            >
-              {copiedSecret ? (
-                <Check className="size-3.5 text-emerald-400" />
-              ) : (
-                <Copy className="size-3.5" />
-              )}
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Bottom Countdown Progress Bar */}
+      <div className="h-1 w-full bg-border/40 sync-security:bg-white/10">
+        <div
+          className={cn(
+            'h-full transition-[width,background-color] duration-200 ease-linear',
+            isCritical
+              ? 'bg-destructive'
+              : isExpiringSoon
+                ? 'bg-amber-500'
+                : 'bg-primary sync-security:bg-[#ff9c00]',
+          )}
+          style={{ width: `${Math.round(otp.progress * 100)}%` }}
+        />
+      </div>
+    </div>
+  )
+}
+
+function OtpSecret({
+  secretRevealed,
+  totpValue,
+  setSecretRevealed,
+  handleCopySecret,
+  copiedSecret,
+}: {
+  secretRevealed: boolean
+  totpValue: OtpCodeCardProps['totpValue']
+  setSecretRevealed: React.Dispatch<React.SetStateAction<boolean>>
+  handleCopySecret: () => Promise<void>
+  copiedSecret: boolean
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 sync-security:border-white/10 sync-security:bg-[#000c20]/60">
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-medium text-muted-foreground uppercase">
+          {t('otp-code-card.segreto-configurato')}</p>
+        <span className="mt-0.5 block truncate font-mono text-xs text-foreground/90">
+          {secretRevealed ? totpValue.trim() : '••••••••••••••••••••••••'}
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setSecretRevealed((prev) => !prev)}
+          className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+          title={secretRevealed ? t('otp-code-card.nascondi-segreto') : t('otp-code-card.mostra-segreto')}
+        >
+          {secretRevealed ? (
+            <EyeOff className="size-3.5" />
+          ) : (
+            <Eye className="size-3.5" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={handleCopySecret}
+          className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+          title={t('otp-code-card.copia-segreto-otp')}
+        >
+          {copiedSecret ? (
+            <Check className="size-3.5 text-emerald-400" />
+          ) : (
+            <Copy className="size-3.5" />
+          )}
+        </button>
+      </div>
     </div>
   )
 }

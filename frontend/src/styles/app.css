@@ -389,3 +389,8 @@
     transform: scale(1.12);
   }
 }
+
+body.resizing-credential-pane {
+  cursor: col-resize;
+  user-select: none;
+}

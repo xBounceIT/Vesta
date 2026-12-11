@@ -52,12 +52,8 @@ import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  CategoryIcon,
-  CredentialBrandIcon,
-  getVaultDisplayIcon,
-  VaultIcon,
-} from '@/components/vault-icon'
+import { CategoryIcon, CredentialBrandIcon, VaultIcon } from '@/components/vault-icon'
+import { getVaultDisplayIcon } from '@/lib/vault-icons'
 import type { Credential, Vault } from '@/lib/api'
 import {
   CREDENTIAL_CATEGORIES,
@@ -293,6 +289,7 @@ const CredentialGridCard = memo(function CredentialGridCard({
         onContextMenuOpen(cred.id)
       }}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           onSelect(cred)
@@ -414,6 +411,7 @@ const CredentialListRow = memo(function CredentialListRow({
         onContextMenuOpen(cred.id)
       }}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           onSelect(cred)
@@ -574,25 +572,7 @@ export const CredentialList = memo(function CredentialList({
   onOpenAudit,
 }: CredentialListProps) {
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const categoryScrollRef = useRef<HTMLDivElement>(null)
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const scrollTopRef = useRef(0)
-  const rowStrideRef = useRef(LIST_STRIDE)
-  const pendingScrollTopRef = useRef<number | null>(null)
-
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
-  const [openMenuCredId, setOpenMenuCredId] = useState<string | null>(null)
-  const [categoryEdges, setCategoryEdges] = useState({ left: false, right: false })
-  const [viewportMetrics, setViewportMetrics] = useState<{
-    gridCols: 1 | 2 | 3
-    height: number
-  }>({ gridCols: 2, height: 800 })
-  const [visibleStartRow, setVisibleStartRow] = useState(0)
-
-  const activeCols = viewMode === 'grid' ? viewportMetrics.gridCols : 1
-  const rowStride = viewMode === 'grid' ? GRID_STRIDE : LIST_STRIDE
-  const rowGap = viewMode === 'grid' ? GRID_ROW_GAP : LIST_ROW_GAP
-  rowStrideRef.current = rowStride
+  const { categoryScrollRef, categoryEdges } = useCategoryScroll()
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -605,41 +585,534 @@ export const CredentialList = memo(function CredentialList({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  useEffect(() => {
-    const el = categoryScrollRef.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      if (
-        el.scrollWidth > el.clientWidth &&
-        Math.abs(e.deltaY) > Math.abs(e.deltaX)
-      ) {
-        e.preventDefault()
-        const delta =
-          e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 16 : e.deltaY
-        el.scrollLeft += delta
+  const list = useCredentialViewport(
+    selection,
+    searchQuery,
+    categoryFilter,
+    sortBy,
+    credentials,
+  )
+
+  const copyQuick = useCallback(
+    async (e: React.MouseEvent, text: string, label: string) => {
+      e.stopPropagation()
+      if (await copyToClipboard(text)) {
+        toast.success(`${label} copiato negli appunti`)
+      } else {
+        toast.error(t('credential-list.impossibile-copiare-negli-appunti'))
       }
-    }
-    const updateEdges = () => {
-      const maxScroll = el.scrollWidth - el.clientWidth
-      setCategoryEdges((prev) => {
-        const left = el.scrollLeft > 1
-        const right = el.scrollLeft < maxScroll - 1
-        return prev.left === left && prev.right === right
-          ? prev
-          : { left, right }
-      })
-    }
-    updateEdges()
-    const edgeObserver = new ResizeObserver(updateEdges)
-    edgeObserver.observe(el)
-    el.addEventListener('wheel', onWheel, { passive: false })
-    el.addEventListener('scroll', updateEdges, { passive: true })
-    return () => {
-      edgeObserver.disconnect()
-      el.removeEventListener('wheel', onWheel)
-      el.removeEventListener('scroll', updateEdges)
-    }
-  }, [])
+    },
+    [],
+  )
+
+  const handleContextMenuOpen = list.setOpenMenuCredId
+
+  const canCreateInCurrent =
+    !activeVault ||
+    activeVault.role === 'owner' ||
+    activeVault.role === 'editor'
+
+  const canImport = activeVault ? canCreateInCurrent : hasWritableVault
+
+  const currentSortLabel =
+    SORT_OPTIONS.find((s) => s.value === sortBy)?.label ?? t('credential-list.ultima-modifica')
+
+  return (
+    <section className="@container flex h-full min-w-0 flex-1 flex-col bg-background">
+      {/* Top Workspace Header & Controls */}
+      <div className="space-y-4 px-5 pt-5 pb-3 sm:px-6">
+        {/* Title & Vault Actions */}
+        <CredentialListHeader
+          selection={selection}
+          activeVault={activeVault}
+          canImport={canImport}
+          onImportVault={onImportVault}
+          onShareVault={onShareVault}
+          canCreateInCurrent={canCreateInCurrent}
+          onNewCredential={onNewCredential}
+          onEditVault={onEditVault}
+          onOpenAudit={onOpenAudit}
+          onDeleteVault={onDeleteVault}
+        />
+
+        {/* 4 Summary KPI Cards */}
+        <VaultStatistics stats={stats} />
+
+        {/* Search, Sort & View Mode Switcher */}
+        <CredentialListToolbar
+          searchInputRef={searchInputRef}
+          searchQuery={searchQuery}
+          onSearchChange={onSearchChange}
+          currentSortLabel={currentSortLabel}
+          onSortChange={onSortChange}
+          sortBy={sortBy}
+          handleViewModeChange={list.handleViewModeChange}
+          viewMode={list.viewMode}
+        />
+
+        {/* Category Filter Pills & Total Count */}
+        <CategoryFilters
+          categoryScrollRef={categoryScrollRef}
+          onCategoryFilterChange={onCategoryFilterChange}
+          categoryFilter={categoryFilter}
+          categoryEdges={categoryEdges}
+          credentials={credentials}
+        />
+      </div>
+
+      {/* Credential Items */}
+      <ScrollArea
+        viewportRef={list.viewportRef}
+        className="min-h-0 flex-1 px-5 pb-5 sm:px-6"
+      >
+        {loading ? (
+          <div className="space-y-2.5">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="flex items-center gap-4 rounded-xl border border-border/60 bg-card/40 px-4 py-3"
+              >
+                <Skeleton className="size-10 shrink-0 rounded-xl" />
+                <div className="w-40 space-y-2">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+                <div className="hidden flex-1 space-y-2 sm:block">
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-56" />
+                </div>
+                <Skeleton className="hidden h-3 w-24 md:block" />
+              </div>
+            ))}
+          </div>
+        ) : credentials.length === 0 ? (
+          <EmptyCredentialList
+            searchQuery={searchQuery}
+            categoryFilter={categoryFilter}
+            canCreateInCurrent={canCreateInCurrent}
+            onNewCredential={onNewCredential}
+            canImport={canImport}
+            onImportVault={onImportVault}
+            activeVault={activeVault}
+          />
+        ) : (
+          <div style={{ height: list.totalHeight, position: 'relative' }}>
+            <div
+              style={
+                list.viewMode === 'grid'
+                  ? {
+                      transform: `translate3d(0, ${list.offsetY}px, 0)`,
+                      gridTemplateColumns: `repeat(${list.activeCols}, minmax(0, 1fr))`,
+                    }
+                  : { transform: `translate3d(0, ${list.offsetY}px, 0)` }
+              }
+              className={
+                list.viewMode === 'grid' ? 'grid gap-3' : 'flex flex-col gap-2'
+              }
+            >
+              {list.viewMode === 'grid'
+                ? list.visibleCredentials.map((cred) => (
+                    <CredentialGridCard
+                      key={cred.id}
+                      cred={cred}
+                      isSelected={cred.id === selectedCredentialId}
+                      isMenuOpen={list.openMenuCredId === cred.id}
+                      onSelect={onSelectCredential}
+                      onContextMenuOpen={handleContextMenuOpen}
+                      onToggleFavorite={onToggleFavorite}
+                      onMenuOpenChange={list.setOpenMenuCredId}
+                      onCopyQuick={copyQuick}
+                      onEditCredential={onEditCredential}
+                      onDeleteCredential={onDeleteCredential}
+                    />
+                  ))
+                : list.visibleCredentials.map((cred) => (
+                    <CredentialListRow
+                      key={cred.id}
+                      cred={cred}
+                      isSelected={cred.id === selectedCredentialId}
+                      isMenuOpen={list.openMenuCredId === cred.id}
+                      onSelect={onSelectCredential}
+                      onContextMenuOpen={handleContextMenuOpen}
+                      onToggleFavorite={onToggleFavorite}
+                      onMenuOpenChange={list.setOpenMenuCredId}
+                      onCopyQuick={copyQuick}
+                      onEditCredential={onEditCredential}
+                      onDeleteCredential={onDeleteCredential}
+                    />
+                  ))}
+            </div>
+          </div>
+        )}
+      </ScrollArea>
+    </section>
+  )
+})
+
+function CredentialListHeader({
+  selection,
+  activeVault,
+  canImport,
+  onImportVault,
+  onShareVault,
+  canCreateInCurrent,
+  onNewCredential,
+  onEditVault,
+  onOpenAudit,
+  onDeleteVault,
+}: {
+  selection: CredentialListProps['selection']
+  activeVault: CredentialListProps['activeVault']
+  canImport: boolean
+  onImportVault: CredentialListProps['onImportVault']
+  onShareVault: CredentialListProps['onShareVault']
+  canCreateInCurrent: boolean
+  onNewCredential: CredentialListProps['onNewCredential']
+  onEditVault: CredentialListProps['onEditVault']
+  onOpenAudit: CredentialListProps['onOpenAudit']
+  onDeleteVault: CredentialListProps['onDeleteVault']
+}) {
+  const [headerTitle, headerSubtitle] = credentialListHeading(selection, activeVault)
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-[200px] flex-1">
+        <div className="flex items-center gap-2.5">
+          <SidebarTrigger className="-ml-1 hidden shrink-0 md:inline-flex lg:hidden" />
+          {selection.type === 'all' ? (
+            <Layers className="size-5 shrink-0 text-muted-foreground sync-security:text-[#ff9c00]" />
+          ) : selection.type === 'favorites' ? (
+            <Star className="size-5 shrink-0 fill-amber-400 text-amber-400 sync-security:fill-[#ff9c00] sync-security:text-[#ff9c00]" />
+          ) : activeVault ? (
+            <VaultIcon
+              icon={getVaultDisplayIcon(activeVault)}
+              className={cn(
+                'size-5 shrink-0',
+                getVaultColor(activeVault.color).text,
+              )}
+              style={getVaultColor(activeVault.color).style}
+            />
+          ) : null}
+          <h2 className="truncate font-bold text-lg tracking-normal">
+            {headerTitle}
+          </h2>
+          {activeVault?.owner_group_name && (
+            <Badge
+              variant="secondary"
+              className={cn(
+                'gap-1 text-[10px]',
+                getVaultColor(activeVault.owner_group_color ?? 'indigo').bg,
+                getVaultColor(activeVault.owner_group_color ?? 'indigo')
+                  .text,
+              )}
+              style={
+                getVaultColor(activeVault.owner_group_color ?? 'indigo').style
+              }
+            >
+              <Users className="size-3" />
+              {activeVault.owner_group_name}
+            </Badge>
+          )}
+          {(activeVault?.is_shared_with_me ||
+            (activeVault?.owner_group_id &&
+              activeVault.role !== 'owner')) && (
+            <Badge variant="secondary" className="text-[10px]">
+              {activeVault.role === 'editor' ? 'Editor' : t('credential-list.sola-lettura')}
+            </Badge>
+          )}
+        </div>
+        <p className="mt-1 truncate pl-7 text-xs text-muted-foreground">
+          {headerSubtitle}
+        </p>
+      </div>
+
+      {(activeVault || canImport) && (
+        <VaultActions
+          activeVault={activeVault}
+          canImport={canImport}
+          onImportVault={onImportVault}
+          onShareVault={onShareVault}
+          canCreateInCurrent={canCreateInCurrent}
+          onNewCredential={onNewCredential}
+          onEditVault={onEditVault}
+          onOpenAudit={onOpenAudit}
+          onDeleteVault={onDeleteVault}
+        />
+      )}
+    </div>
+  )
+}
+
+function VaultStatistics({
+  stats,
+}: {
+  stats: CredentialListProps['stats']
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3 @[760px]:grid-cols-4">
+      <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+        <div className="flex size-10 shrink-0 items-center justify-center bg-muted text-foreground rounded-full sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]">
+          <KeyRound className="size-4.5" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-lg font-bold leading-none tracking-tight sync-security:text-[#ff9c00]">
+            {stats.total}
+          </p>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {t('credential-list.credenziali-totali')}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+        <div className="flex size-10 shrink-0 items-center justify-center bg-amber-500/15 text-amber-400 rounded-full sync-security:bg-[#ff9c00]/20 sync-security:text-[#ff9c00]">
+          <Star className="size-4.5" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-lg font-bold leading-none tracking-tight">
+            {stats.favorites}
+          </p>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {t('credential-list.preferiti')}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+        <div className="flex size-10 shrink-0 items-center justify-center bg-sky-500/15 text-sky-400 rounded-full">
+          <Folder className="size-4.5" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-lg font-bold leading-none tracking-tight">
+            {stats.vaults}
+          </p>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {t('credential-list.cartelle')}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+        <div className="flex size-10 shrink-0 items-center justify-center bg-emerald-500/15 text-emerald-400 rounded-full">
+          <Clock className="size-4.5" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-lg font-bold leading-none tracking-tight">
+            {stats.recent}
+          </p>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {t('credential-list.aggiunte-di-recente')}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CredentialListToolbar({
+  searchInputRef,
+  searchQuery,
+  onSearchChange,
+  currentSortLabel,
+  onSortChange,
+  sortBy,
+  handleViewModeChange,
+  viewMode,
+}: {
+  searchInputRef: React.RefObject<HTMLInputElement | null>
+  searchQuery: CredentialListProps['searchQuery']
+  onSearchChange: CredentialListProps['onSearchChange']
+  currentSortLabel: string
+  onSortChange: CredentialListProps['onSortChange']
+  sortBy: CredentialListProps['sortBy']
+  handleViewModeChange: (nextMode: "list" | "grid") => void
+  viewMode: "list" | "grid"
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <div className="relative min-w-[200px] flex-1">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          ref={searchInputRef}
+          placeholder={t('credential-list.cerca-titolo-username-url')}
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="h-10 border-border/70 bg-card/50 pr-24 pl-10 text-sm rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]"
+        />
+        <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
+          {searchQuery && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => onSearchChange('')}
+              className="size-6 text-muted-foreground hover:text-foreground"
+              aria-label={t('credential-list.cancella-ricerca')}
+            >
+              <X className="size-3.5" />
+            </Button>
+          )}
+          <kbd className="pointer-events-none hidden rounded-md border border-border/80 bg-muted/60 px-2 py-0.5 font-sans text-[11px] font-medium text-muted-foreground sync-security:border-[#ff9c00]/35 sync-security:bg-[#1a2c4b] sync-security:text-[#ff9c00] @[520px]:inline-block">
+            {t('credential-list.ctrl-k')}</kbd>
+        </div>
+      </div>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 gap-2 border-border/70 bg-card/50 px-3.5 text-xs font-medium hover:bg-card"
+          >
+            <ArrowUpDown className="size-3.5 text-muted-foreground" />
+            <span>{currentSortLabel}</span>
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          {SORT_OPTIONS.map((opt) => (
+            <DropdownMenuItem
+              key={opt.value}
+              onClick={() => onSortChange(opt.value)}
+              className={cn(
+                sortBy === opt.value && 'bg-accent font-medium',
+              )}
+            >
+              {opt.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <div className="flex h-10 items-center gap-0.5 border border-border/70 bg-card/50 p-1 rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]">
+        <button
+          type="button"
+          onClick={() => handleViewModeChange('list')}
+          title={t('credential-list.vista-lista')}
+          aria-label={t('credential-list.vista-lista')}
+          className={cn(
+            'flex size-8 items-center justify-center transition-colors rounded-md',
+            viewMode === 'list'
+              ? 'bg-accent text-accent-foreground shadow-xs ring-border sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b] ring-0'
+              : 'text-muted-foreground hover:text-foreground sync-security:hover:text-[#ff9c00]',
+          )}
+        >
+          <List className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => handleViewModeChange('grid')}
+          title={t('credential-list.vista-griglia')}
+          aria-label={t('credential-list.vista-griglia')}
+          className={cn(
+            'flex size-8 items-center justify-center transition-colors rounded-md',
+            viewMode === 'grid'
+              ? 'bg-accent text-accent-foreground shadow-xs ring-border sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b] ring-0'
+              : 'text-muted-foreground hover:text-foreground sync-security:hover:text-[#ff9c00]',
+          )}
+        >
+          <LayoutGrid className="size-4" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function CategoryFilters({
+  categoryScrollRef,
+  onCategoryFilterChange,
+  categoryFilter,
+  categoryEdges,
+  credentials,
+}: {
+  categoryScrollRef: React.RefObject<HTMLDivElement | null>
+  onCategoryFilterChange: CredentialListProps['onCategoryFilterChange']
+  categoryFilter: CredentialListProps['categoryFilter']
+  categoryEdges: { left: boolean; right: boolean; }
+  credentials: CredentialListProps['credentials']
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="relative min-w-0 flex-1">
+        <div
+          ref={categoryScrollRef}
+          className="flex items-center gap-1.5 overflow-x-auto pb-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => onCategoryFilterChange('')}
+            className={filterPillClassName(categoryFilter === '')}
+          >
+            {t('credential-list.tutte')}</button>
+          {CREDENTIAL_CATEGORIES.map((cat) => {
+            const active = categoryFilter === cat.value
+            return (
+              <button
+                key={cat.value}
+                type="button"
+                onClick={() =>
+                  onCategoryFilterChange(active ? '' : cat.value)
+                }
+                className={filterPillClassName(active)}
+              >
+                <CategoryIcon category={cat.value} className="size-3.5" />
+                <span>{cat.label}</span>
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            onClick={() =>
+              onCategoryFilterChange(
+                categoryFilter === TOTP_FILTER_VALUE ? '' : TOTP_FILTER_VALUE,
+              )
+            }
+            className={filterPillClassName(categoryFilter === TOTP_FILTER_VALUE)}
+          >
+            <CategoryIcon category={TOTP_FILTER_VALUE} className="size-3.5" />
+            <span>{t('credential-list.totp')}</span>
+          </button>
+        </div>
+        {categoryEdges.left && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-0 w-10 backdrop-blur-[3px] [mask-image:linear-gradient(to_right,black,transparent)] [-webkit-mask-image:linear-gradient(to_right,black,transparent)]"
+          />
+        )}
+        {categoryEdges.right && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 w-10 backdrop-blur-[3px] [mask-image:linear-gradient(to_left,black,transparent)] [-webkit-mask-image:linear-gradient(to_left,black,transparent)]"
+          />
+        )}
+      </div>
+
+      <span className="shrink-0 text-xs text-muted-foreground">
+        {credentials.length}{' '}
+        {credentials.length === 1 ? t('credential-list.credenziale') : t('credential-list.credenziali')}
+      </span>
+    </div>
+  )
+}
+
+function useCredentialViewport(
+  selection: VaultSelection,
+  searchQuery: string,
+  categoryFilter: string,
+  sortBy: CredentialSortOption,
+  credentials: Credential[],
+) {
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const scrollTopRef = useRef(0)
+  const pendingScrollTopRef = useRef<number | null>(null)
+
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
+  const [openMenuCredId, setOpenMenuCredId] = useState<string | null>(null)
+
+  const [viewportMetrics, setViewportMetrics] = useState<{
+    gridCols: 1 | 2 | 3
+    height: number
+  }>({ gridCols: 2, height: 800 })
+  const [visibleStartRow, setVisibleStartRow] = useState(0)
+
+  const activeCols = viewMode === 'grid' ? viewportMetrics.gridCols : 1
+  const rowStride = viewMode === 'grid' ? GRID_STRIDE : LIST_STRIDE
+  const rowGap = viewMode === 'grid' ? GRID_ROW_GAP : LIST_ROW_GAP
 
   useEffect(() => {
     const viewport = viewportRef.current
@@ -661,7 +1134,7 @@ export const CredentialList = memo(function CredentialList({
       scrollTopRef.current = top
       const nextStart = Math.max(
         0,
-        Math.floor(top / rowStrideRef.current) - VIRTUAL_OVERSCAN_ROWS,
+        Math.floor(top / rowStride) - VIRTUAL_OVERSCAN_ROWS,
       )
       setVisibleStartRow((prev) => (prev === nextStart ? prev : nextStart))
     }
@@ -677,7 +1150,7 @@ export const CredentialList = memo(function CredentialList({
       observer.disconnect()
       viewport.removeEventListener('scroll', handleScroll)
     }
-  }, [])
+  }, [rowStride])
 
   const selectionKey =
     selection.type === 'vault' ? `vault:${selection.vaultId}` : selection.type
@@ -688,7 +1161,6 @@ export const CredentialList = memo(function CredentialList({
       viewport.scrollTop = 0
     }
     scrollTopRef.current = 0
-    setVisibleStartRow(0)
   }, [selectionKey, searchQuery, categoryFilter, sortBy])
 
   const totalRows = Math.ceil(credentials.length / activeCols)
@@ -703,21 +1175,11 @@ export const CredentialList = memo(function CredentialList({
       pendingScrollTopRef.current = null
       viewport.scrollTop = target
       scrollTopRef.current = target
-      const nextStart = Math.max(
-        0,
-        Math.floor(target / rowStride) - VIRTUAL_OVERSCAN_ROWS,
-      )
-      setVisibleStartRow((prev) => (prev === nextStart ? prev : nextStart))
       return
     }
     if (viewport.scrollTop > maxScroll) {
       viewport.scrollTop = maxScroll
       scrollTopRef.current = maxScroll
-      const nextStart = Math.max(
-        0,
-        Math.floor(maxScroll / rowStride) - VIRTUAL_OVERSCAN_ROWS,
-      )
-      setVisibleStartRow(nextStart)
     }
   }, [totalHeight, rowStride])
 
@@ -764,531 +1226,255 @@ export const CredentialList = memo(function CredentialList({
       setOpenMenuCredId(null)
       pendingScrollTopRef.current = targetScrollTop
       scrollTopRef.current = targetScrollTop
-      rowStrideRef.current = nextStride
       setVisibleStartRow(nextStart)
       setViewMode(nextMode)
     },
     [viewMode, viewportMetrics.gridCols, viewportMetrics.height, credentials.length],
   )
 
-  const copyQuick = useCallback(
-    async (e: React.MouseEvent, text: string, label: string) => {
-      e.stopPropagation()
-      if (await copyToClipboard(text)) {
-        toast.success(`${label} copiato negli appunti`)
-      } else {
-        toast.error(t('credential-list.impossibile-copiare-negli-appunti'))
-      }
-    },
-    [],
-  )
+  return {
+    setOpenMenuCredId,
+    handleViewModeChange,
+    viewMode,
+    viewportRef,
+    totalHeight,
+    offsetY,
+    activeCols,
+    visibleCredentials,
+    openMenuCredId,
+  }
+}
 
-  const handleContextMenuOpen = useCallback((credId: string) => {
-    setOpenMenuCredId(credId)
-  }, [])
-
-  const headerTitle =
-    selection.type === 'all'
-      ? t('credential-list.tutte-le-credenziali')
-      : selection.type === 'favorites'
-        ? t('credential-list.preferiti')
-        : (activeVault?.name ?? t('credential-list.cartella'))
-
-  const headerSubtitle =
-    selection.type === 'all'
-      ? t('credential-list.tutte-le-tue-credenziali-in-un-unico-posto-ordin')
-      : selection.type === 'favorites'
-        ? t('credential-list.accesso-rapido-alle-credenziali-principali-contr')
-        : activeVault?.description ||
-          (activeVault?.owner_group_name
-            ? t('credential-list.cartella-del-gruppo-v0-condivisa-automaticamente', { v0: activeVault.owner_group_name })
-            : activeVault?.is_shared_with_me
-              ? t('credential-list.cartella-condivisa-da-v0', { v0: activeVault.owner_name })
-              : t('credential-list.tutte-le-tue-credenziali-archiviate-in-questa-ca'))
-
-  const canCreateInCurrent =
-    !activeVault ||
-    activeVault.role === 'owner' ||
-    activeVault.role === 'editor'
-
-  const canImport = activeVault ? canCreateInCurrent : hasWritableVault
-
-  const currentSortLabel =
-    SORT_OPTIONS.find((s) => s.value === sortBy)?.label ?? t('credential-list.ultima-modifica')
-
+function VaultActions({
+  activeVault,
+  canImport,
+  onImportVault,
+  onShareVault,
+  canCreateInCurrent,
+  onNewCredential,
+  onEditVault,
+  onOpenAudit,
+  onDeleteVault,
+}: {
+  activeVault: Vault | null
+  canImport: boolean
+  onImportVault: (vault: Vault | null) => void
+  onShareVault: (vault: Vault) => void
+  canCreateInCurrent: boolean
+  onNewCredential: () => void
+  onEditVault: (vault: Vault) => void
+  onOpenAudit: (vault: Vault) => void
+  onDeleteVault: (vault: Vault) => void
+}) {
   return (
-    <section className="@container flex h-full min-w-0 flex-1 flex-col bg-background">
-      {/* Top Workspace Header & Controls */}
-      <div className="space-y-4 px-5 pt-5 pb-3 sm:px-6">
-        {/* Title & Vault Actions */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-[200px] flex-1">
-            <div className="flex items-center gap-2.5">
-              <SidebarTrigger className="-ml-1 hidden shrink-0 md:inline-flex lg:hidden" />
-              {selection.type === 'all' ? (
-                <Layers className="size-5 shrink-0 text-muted-foreground sync-security:text-[#ff9c00]" />
-              ) : selection.type === 'favorites' ? (
-                <Star className="size-5 shrink-0 fill-amber-400 text-amber-400 sync-security:fill-[#ff9c00] sync-security:text-[#ff9c00]" />
-              ) : activeVault ? (
-                <VaultIcon
-                  icon={getVaultDisplayIcon(activeVault)}
-                  className={cn(
-                    'size-5 shrink-0',
-                    getVaultColor(activeVault.color).text,
-                  )}
-                  style={getVaultColor(activeVault.color).style}
-                />
-              ) : null}
-              <h2 className="truncate font-bold text-lg tracking-normal">
-                {headerTitle}
-              </h2>
-              {activeVault?.owner_group_name && (
-                <Badge
-                  variant="secondary"
-                  className={cn(
-                    'gap-1 text-[10px]',
-                    getVaultColor(activeVault.owner_group_color ?? 'indigo').bg,
-                    getVaultColor(activeVault.owner_group_color ?? 'indigo')
-                      .text,
-                  )}
-                  style={
-                    getVaultColor(activeVault.owner_group_color ?? 'indigo').style
-                  }
-                >
-                  <Users className="size-3" />
-                  {activeVault.owner_group_name}
-                </Badge>
-              )}
-              {(activeVault?.is_shared_with_me ||
-                (activeVault?.owner_group_id &&
-                  activeVault.role !== 'owner')) && (
-                <Badge variant="secondary" className="text-[10px]">
-                  {activeVault.role === 'editor' ? 'Editor' : t('credential-list.sola-lettura')}
-                </Badge>
-              )}
-            </div>
-            <p className="mt-1 truncate pl-7 text-xs text-muted-foreground">
-              {headerSubtitle}
-            </p>
-          </div>
-
-          {(activeVault || canImport) && (
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-              {activeVault?.is_shared && (
-                <div className="mr-1 hidden items-center -space-x-1.5 sm:flex">
-                  {activeVault.members.slice(0, 3).map((m) => (
-                    <Avatar
-                      key={m.id}
-                      className="size-6 ring-2 ring-background"
-                    >
-                      <AvatarFallback className="text-[10px]">
-                        {getInitials(m.name || m.email)}
-                      </AvatarFallback>
-                    </Avatar>
-                  ))}
-                </div>
-              )}
-              {canImport && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 gap-1.5 text-xs"
-                  onClick={() => onImportVault(activeVault)}
-                >
-                  <Upload className="size-3.5" />
-                  {t('credential-list.importa-da-altri-password-manager')}</Button>
-              )}
-
-              {activeVault && (
-                <>
-                  <Button
-                    variant={activeVault.is_shared ? 'secondary' : 'outline'}
-                    size="sm"
-                    className="h-8 gap-1.5 text-xs"
-                    onClick={() => onShareVault(activeVault)}
-                  >
-                    {activeVault.is_shared ? (
-                      <Users className="size-3.5" />
-                    ) : (
-                      <Share2 className="size-3.5" />
-                    )}
-                    {activeVault.role === 'owner'
-                      ? t('credential-list.condividi')
-                      : t('credential-list.membri-v0', { v0: activeVault.member_count })}
-                  </Button>
-
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" className="">
-                        <MoreVertical className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      {canCreateInCurrent && (
-                        <>
-                          <DropdownMenuItem onClick={onNewCredential}>
-                            <Plus className="size-4" />
-                            {t('credential-list.nuova-credenziale')}</DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => onImportVault(activeVault)}
-                          >
-                            <Upload className="size-4" />
-                            {t('credential-list.importa-credenziali')}</DropdownMenuItem>
-                        </>
-                      )}
-                      {activeVault.role === 'owner' && (
-                        <DropdownMenuItem onClick={() => onEditVault(activeVault)}>
-                          <Pencil className="size-4" />
-                          {t('credential-list.rinomina')}</DropdownMenuItem>
-                      )}
-                      <DropdownMenuItem onClick={() => onShareVault(activeVault)}>
-                        {activeVault.role === 'owner' ? (
-                          <>
-                            <Share2 className="size-4" />
-                            {t('credential-list.condividi')}</>
-                        ) : (
-                          <>
-                            <Users className="size-4" />
-                            {t('credential-list.membri')}{activeVault.member_count})
-                          </>
-                        )}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onOpenAudit(activeVault)}>
-                        <History className="size-4" />
-                        {t('credential-list.registro-attivita')}</DropdownMenuItem>
-                      {activeVault.role === 'owner' && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            disabled={activeVault.is_personal}
-                            onClick={() => {
-                              if (!activeVault.is_personal)
-                                onDeleteVault(activeVault)
-                            }}
-                          >
-                            <Trash2 className="size-4" />
-                            {t('credential-list.cancella')}</DropdownMenuItem>
-                        </>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </>
-              )}
-            </div>
-          )}
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+      {activeVault?.is_shared && (
+        <div className="mr-1 hidden items-center -space-x-1.5 sm:flex">
+          {activeVault.members.slice(0, 3).map((m) => (
+            <Avatar
+              key={m.id}
+              className="size-6 ring-2 ring-background"
+            >
+              <AvatarFallback className="text-[10px]">
+                {getInitials(m.name || m.email)}
+              </AvatarFallback>
+            </Avatar>
+          ))}
         </div>
+      )}
+      {canImport && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          onClick={() => onImportVault(activeVault)}
+        >
+          <Upload className="size-3.5" />
+          {t('credential-list.importa-da-altri-password-manager')}</Button>
+      )}
 
-        {/* 4 Summary KPI Cards */}
-        <div className="grid grid-cols-2 gap-3 @[760px]:grid-cols-4">
-          <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
-            <div className="flex size-10 shrink-0 items-center justify-center bg-muted text-foreground rounded-full sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]">
-              <KeyRound className="size-4.5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-lg font-bold leading-none tracking-tight sync-security:text-[#ff9c00]">
-                {stats.total}
-              </p>
-              <p className="mt-1 truncate text-xs text-muted-foreground">
-                {t('credential-list.credenziali-totali')}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
-            <div className="flex size-10 shrink-0 items-center justify-center bg-amber-500/15 text-amber-400 rounded-full sync-security:bg-[#ff9c00]/20 sync-security:text-[#ff9c00]">
-              <Star className="size-4.5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-lg font-bold leading-none tracking-tight">
-                {stats.favorites}
-              </p>
-              <p className="mt-1 truncate text-xs text-muted-foreground">
-                {t('credential-list.preferiti')}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
-            <div className="flex size-10 shrink-0 items-center justify-center bg-sky-500/15 text-sky-400 rounded-full">
-              <Folder className="size-4.5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-lg font-bold leading-none tracking-tight">
-                {stats.vaults}
-              </p>
-              <p className="mt-1 truncate text-xs text-muted-foreground">
-                {t('credential-list.cartelle')}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
-            <div className="flex size-10 shrink-0 items-center justify-center bg-emerald-500/15 text-emerald-400 rounded-full">
-              <Clock className="size-4.5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-lg font-bold leading-none tracking-tight">
-                {stats.recent}
-              </p>
-              <p className="mt-1 truncate text-xs text-muted-foreground">
-                {t('credential-list.aggiunte-di-recente')}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Search, Sort & View Mode Switcher */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              ref={searchInputRef}
-              placeholder={t('credential-list.cerca-titolo-username-url')}
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              className="h-10 border-border/70 bg-card/50 pr-24 pl-10 text-sm rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]"
-            />
-            <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
-              {searchQuery && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => onSearchChange('')}
-                  className="size-6 text-muted-foreground hover:text-foreground"
-                  aria-label={t('credential-list.cancella-ricerca')}
-                >
-                  <X className="size-3.5" />
-                </Button>
-              )}
-              <kbd className="pointer-events-none hidden rounded-md border border-border/80 bg-muted/60 px-2 py-0.5 font-sans text-[11px] font-medium text-muted-foreground sync-security:border-[#ff9c00]/35 sync-security:bg-[#1a2c4b] sync-security:text-[#ff9c00] @[520px]:inline-block">
-                {t('credential-list.ctrl-k')}</kbd>
-            </div>
-          </div>
+      {activeVault && (
+        <>
+          <Button
+            variant={activeVault.is_shared ? 'secondary' : 'outline'}
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            onClick={() => onShareVault(activeVault)}
+          >
+            {activeVault.is_shared ? (
+              <Users className="size-3.5" />
+            ) : (
+              <Share2 className="size-3.5" />
+            )}
+            {activeVault.role === 'owner'
+              ? t('credential-list.condividi')
+              : t('credential-list.membri-v0', { v0: activeVault.member_count })}
+          </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10 gap-2 border-border/70 bg-card/50 px-3.5 text-xs font-medium hover:bg-card"
-              >
-                <ArrowUpDown className="size-3.5 text-muted-foreground" />
-                <span>{currentSortLabel}</span>
-                <ChevronDown className="size-3.5 text-muted-foreground" />
+              <Button variant="ghost" size="icon-sm" aria-label={t('credential-list.azioni-cartella')}>
+                <MoreVertical className="size-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              {SORT_OPTIONS.map((opt) => (
-                <DropdownMenuItem
-                  key={opt.value}
-                  onClick={() => onSortChange(opt.value)}
-                  className={cn(
-                    sortBy === opt.value && 'bg-accent font-medium',
-                  )}
-                >
-                  {opt.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <div className="flex h-10 items-center gap-0.5 border border-border/70 bg-card/50 p-1 rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]">
-            <button
-              type="button"
-              onClick={() => handleViewModeChange('list')}
-              title={t('credential-list.vista-lista')}
-              aria-label={t('credential-list.vista-lista')}
-              className={cn(
-                'flex size-8 items-center justify-center transition-colors rounded-md',
-                viewMode === 'list'
-                  ? 'bg-accent text-accent-foreground shadow-xs ring-border sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b] ring-0'
-                  : 'text-muted-foreground hover:text-foreground sync-security:hover:text-[#ff9c00]',
-              )}
-            >
-              <List className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleViewModeChange('grid')}
-              title={t('credential-list.vista-griglia')}
-              aria-label={t('credential-list.vista-griglia')}
-              className={cn(
-                'flex size-8 items-center justify-center transition-colors rounded-md',
-                viewMode === 'grid'
-                  ? 'bg-accent text-accent-foreground shadow-xs ring-border sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b] ring-0'
-                  : 'text-muted-foreground hover:text-foreground sync-security:hover:text-[#ff9c00]',
-              )}
-            >
-              <LayoutGrid className="size-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Category Filter Pills & Total Count */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="relative min-w-0 flex-1">
-            <div
-              ref={categoryScrollRef}
-              className="flex items-center gap-1.5 overflow-x-auto pb-2.5"
-            >
-              <button
-                type="button"
-                onClick={() => onCategoryFilterChange('')}
-                className={filterPillClassName(categoryFilter === '')}
-              >
-                {t('credential-list.tutte')}</button>
-              {CREDENTIAL_CATEGORIES.map((cat) => {
-                const active = categoryFilter === cat.value
-                return (
-                  <button
-                    key={cat.value}
-                    type="button"
-                    onClick={() =>
-                      onCategoryFilterChange(active ? '' : cat.value)
-                    }
-                    className={filterPillClassName(active)}
-                  >
-                    <CategoryIcon category={cat.value} className="size-3.5" />
-                    <span>{cat.label}</span>
-                  </button>
-                )
-              })}
-              <button
-                type="button"
-                onClick={() =>
-                  onCategoryFilterChange(
-                    categoryFilter === TOTP_FILTER_VALUE ? '' : TOTP_FILTER_VALUE,
-                  )
-                }
-                className={filterPillClassName(categoryFilter === TOTP_FILTER_VALUE)}
-              >
-                <CategoryIcon category={TOTP_FILTER_VALUE} className="size-3.5" />
-                <span>{t('credential-list.totp')}</span>
-              </button>
-            </div>
-            {categoryEdges.left && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 left-0 w-10 backdrop-blur-[3px] [mask-image:linear-gradient(to_right,black,transparent)] [-webkit-mask-image:linear-gradient(to_right,black,transparent)]"
-              />
-            )}
-            {categoryEdges.right && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 right-0 w-10 backdrop-blur-[3px] [mask-image:linear-gradient(to_left,black,transparent)] [-webkit-mask-image:linear-gradient(to_left,black,transparent)]"
-              />
-            )}
-          </div>
-
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {credentials.length}{' '}
-            {credentials.length === 1 ? t('credential-list.credenziale') : t('credential-list.credenziali')}
-          </span>
-        </div>
-      </div>
-
-      {/* Credential Items */}
-      <ScrollArea
-        viewportRef={viewportRef}
-        className="min-h-0 flex-1 px-5 pb-5 sm:px-6"
-      >
-        {loading ? (
-          <div className="space-y-2.5">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="flex items-center gap-4 rounded-xl border border-border/60 bg-card/40 px-4 py-3"
-              >
-                <Skeleton className="size-10 shrink-0 rounded-xl" />
-                <div className="w-40 space-y-2">
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-3 w-20" />
-                </div>
-                <div className="hidden flex-1 space-y-2 sm:block">
-                  <Skeleton className="h-4 w-48" />
-                  <Skeleton className="h-3 w-56" />
-                </div>
-                <Skeleton className="hidden h-3 w-24 md:block" />
-              </div>
-            ))}
-          </div>
-        ) : credentials.length === 0 ? (
-          <div className="flex flex-col items-center justify-center border border-dashed border-border/70 bg-card/20 px-6 py-16 text-center rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]">
-            <div className="flex size-12 items-center justify-center bg-muted text-foreground rounded-full sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]">
-              <KeyRound className="size-6" />
-            </div>
-            <p className="mt-3 text-sm font-semibold">
-              {t('credential-list.nessuna-credenziale-trovata')}</p>
-            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-              {searchQuery || categoryFilter
-                ? t('credential-list.prova-a-modificare-la-ricerca-o-i-filtri-per-cat')
-                : t('credential-list.aggiungi-la-prima-credenziale-in-questa-cartella')}
-            </p>
-            {canCreateInCurrent && !searchQuery && !categoryFilter && (
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <Button size="sm" onClick={onNewCredential}>
-                  <Plus className="size-4" />
-                  {t('credential-list.aggiungi-credenziale')}</Button>
-                {canImport && (
-                  <Button
-                    variant="outline"
-                    size="sm"
+            <DropdownMenuContent align="end" className="w-48">
+              {canCreateInCurrent && (
+                <>
+                  <DropdownMenuItem onClick={onNewCredential}>
+                    <Plus className="size-4" />
+                    {t('credential-list.nuova-credenziale')}</DropdownMenuItem>
+                  <DropdownMenuItem
                     onClick={() => onImportVault(activeVault)}
                   >
                     <Upload className="size-4" />
-                    {t('credential-list.importa-da-altri-password-manager')}</Button>
+                    {t('credential-list.importa-credenziali')}</DropdownMenuItem>
+                </>
+              )}
+              {activeVault.role === 'owner' && (
+                <DropdownMenuItem onClick={() => onEditVault(activeVault)}>
+                  <Pencil className="size-4" />
+                  {t('credential-list.rinomina')}</DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => onShareVault(activeVault)}>
+                {activeVault.role === 'owner' ? (
+                  <>
+                    <Share2 className="size-4" />
+                    {t('credential-list.condividi')}</>
+                ) : (
+                  <>
+                    <Users className="size-4" />
+                    {t('credential-list.membri')}{activeVault.member_count})
+                  </>
                 )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div style={{ height: totalHeight, position: 'relative' }}>
-            <div
-              style={
-                viewMode === 'grid'
-                  ? {
-                      transform: `translate3d(0, ${offsetY}px, 0)`,
-                      gridTemplateColumns: `repeat(${activeCols}, minmax(0, 1fr))`,
-                    }
-                  : { transform: `translate3d(0, ${offsetY}px, 0)` }
-              }
-              className={
-                viewMode === 'grid' ? 'grid gap-3' : 'flex flex-col gap-2'
-              }
-            >
-              {viewMode === 'grid'
-                ? visibleCredentials.map((cred) => (
-                    <CredentialGridCard
-                      key={cred.id}
-                      cred={cred}
-                      isSelected={cred.id === selectedCredentialId}
-                      isMenuOpen={openMenuCredId === cred.id}
-                      onSelect={onSelectCredential}
-                      onContextMenuOpen={handleContextMenuOpen}
-                      onToggleFavorite={onToggleFavorite}
-                      onMenuOpenChange={setOpenMenuCredId}
-                      onCopyQuick={copyQuick}
-                      onEditCredential={onEditCredential}
-                      onDeleteCredential={onDeleteCredential}
-                    />
-                  ))
-                : visibleCredentials.map((cred) => (
-                    <CredentialListRow
-                      key={cred.id}
-                      cred={cred}
-                      isSelected={cred.id === selectedCredentialId}
-                      isMenuOpen={openMenuCredId === cred.id}
-                      onSelect={onSelectCredential}
-                      onContextMenuOpen={handleContextMenuOpen}
-                      onToggleFavorite={onToggleFavorite}
-                      onMenuOpenChange={setOpenMenuCredId}
-                      onCopyQuick={copyQuick}
-                      onEditCredential={onEditCredential}
-                      onDeleteCredential={onDeleteCredential}
-                    />
-                  ))}
-            </div>
-          </div>
-        )}
-      </ScrollArea>
-    </section>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onOpenAudit(activeVault)}>
+                <History className="size-4" />
+                {t('credential-list.registro-attivita')}</DropdownMenuItem>
+              {activeVault.role === 'owner' && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={activeVault.is_personal}
+                    onClick={() => {
+                      if (!activeVault.is_personal)
+                        onDeleteVault(activeVault)
+                    }}
+                  >
+                    <Trash2 className="size-4" />
+                    {t('credential-list.cancella')}</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      )}
+    </div>
   )
-})
+}
+
+function credentialListHeading(selection: VaultSelection, vault: Vault | null) {
+  if (selection.type === 'all') {
+    return [t('credential-list.tutte-le-credenziali'), t('credential-list.tutte-le-tue-credenziali-in-un-unico-posto-ordin')]
+  }
+  if (selection.type === 'favorites') {
+    return [t('credential-list.preferiti'), t('credential-list.accesso-rapido-alle-credenziali-principali-contr')]
+  }
+  const title = vault?.name ?? t('credential-list.cartella')
+  if (vault?.description) return [title, vault.description]
+  if (vault?.owner_group_name) return [title, t('credential-list.cartella-del-gruppo-v0-condivisa-automaticamente', { v0: vault.owner_group_name })]
+  if (vault?.is_shared_with_me) return [title, t('credential-list.cartella-condivisa-da-v0', { v0: vault.owner_name })]
+  return [title, t('credential-list.tutte-le-tue-credenziali-archiviate-in-questa-ca')]
+}
+
+function useCategoryScroll() {
+  const categoryScrollRef = useRef<HTMLDivElement>(null)
+
+  const [categoryEdges, setCategoryEdges] = useState({ left: false, right: false })
+
+  useEffect(() => {
+    const el = categoryScrollRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (
+        el.scrollWidth > el.clientWidth &&
+        Math.abs(e.deltaY) > Math.abs(e.deltaX)
+      ) {
+        e.preventDefault()
+        const delta =
+          e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 16 : e.deltaY
+        el.scrollLeft += delta
+      }
+    }
+    const updateEdges = () => {
+      const maxScroll = el.scrollWidth - el.clientWidth
+      setCategoryEdges((prev) => {
+        const left = el.scrollLeft > 1
+        const right = el.scrollLeft < maxScroll - 1
+        return prev.left === left && prev.right === right
+          ? prev
+          : { left, right }
+      })
+    }
+    updateEdges()
+    const edgeObserver = new ResizeObserver(updateEdges)
+    edgeObserver.observe(el)
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('scroll', updateEdges, { passive: true })
+    return () => {
+      edgeObserver.disconnect()
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('scroll', updateEdges)
+    }
+  }, [])
+  return { categoryScrollRef, categoryEdges }
+}
+
+function EmptyCredentialList({
+  searchQuery,
+  categoryFilter,
+  canCreateInCurrent,
+  onNewCredential,
+  canImport,
+  onImportVault,
+  activeVault,
+}: {
+  searchQuery: CredentialListProps['searchQuery']
+  categoryFilter: CredentialListProps['categoryFilter']
+  canCreateInCurrent: boolean
+  onNewCredential: CredentialListProps['onNewCredential']
+  canImport: boolean
+  onImportVault: CredentialListProps['onImportVault']
+  activeVault: CredentialListProps['activeVault']
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center border border-dashed border-border/70 bg-card/20 px-6 py-16 text-center rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]">
+      <div className="flex size-12 items-center justify-center bg-muted text-foreground rounded-full sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]">
+        <KeyRound className="size-6" />
+      </div>
+      <p className="mt-3 text-sm font-semibold">
+        {t('credential-list.nessuna-credenziale-trovata')}</p>
+      <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+        {searchQuery || categoryFilter
+          ? t('credential-list.prova-a-modificare-la-ricerca-o-i-filtri-per-cat')
+          : t('credential-list.aggiungi-la-prima-credenziale-in-questa-cartella')}
+      </p>
+      {canCreateInCurrent && !searchQuery && !categoryFilter && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <Button size="sm" onClick={onNewCredential}>
+            <Plus className="size-4" />
+            {t('credential-list.aggiungi-credenziale')}</Button>
+          {canImport && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onImportVault(activeVault)}
+            >
+              <Upload className="size-4" />
+              {t('credential-list.importa-da-altri-password-manager')}</Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

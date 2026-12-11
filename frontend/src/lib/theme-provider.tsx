@@ -1,28 +1,5 @@
-import { t } from '@/lib/i18n'
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
-
-export type Theme = 'light' | 'dark' | 'sync-security'
-
-export const THEME_OPTIONS: { value: Theme; label: string }[] = [
-  { value: 'light', get label() { return t('common.themeLight') } },
-  { value: 'dark', get label() { return t('common.themeDark') } },
-  { value: 'sync-security', get label() { return t('common.themeSync') } },
-]
-
-interface ThemeContextValue {
-  theme: Theme
-  setTheme: (theme: Theme) => void
-  toggleTheme: () => void
-}
-
-const ThemeContext = createContext<ThemeContextValue | null>(null)
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ThemeContext, type Theme } from '@/lib/theme'
 
 const STORAGE_KEY = 'vesta-theme'
 
@@ -55,14 +32,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = useCallback(() => {
     const order: Theme[] = ['dark', 'light', 'sync-security']
-    setThemeState((current) => {
-      const nextIndex = (order.indexOf(current) + 1) % order.length
-      const next = order[nextIndex]
-      applyThemeClasses(next)
-      localStorage.setItem(STORAGE_KEY, next)
-      return next
-    })
-  }, [])
+    setTheme(order[(order.indexOf(theme) + 1) % order.length])
+  }, [theme, setTheme])
 
   const value = useMemo(
     () => ({ theme, setTheme, toggleTheme }),
@@ -70,12 +41,4 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
-}
-
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext)
-  if (!ctx) {
-    throw new Error('useTheme must be used within a ThemeProvider')
-  }
-  return ctx
 }

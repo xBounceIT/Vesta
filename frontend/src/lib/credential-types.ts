@@ -29,7 +29,7 @@ export const CREDENTIAL_CATEGORIES: readonly {
   { value: "note", get label() { return t('credential-types.nota-sicura-1') } },
 ] as const
 
-export interface CredentialFieldOption {
+interface CredentialFieldOption {
   value: string
   label: string
 }
@@ -88,7 +88,7 @@ const DISCOVERABLE_OPTIONS: CredentialFieldOption[] = [
   { value: 'false', get label() { return t('credential-types.no') } },
 ]
 
-export const CREDENTIAL_CATEGORY_CONFIGS: Record<
+const CREDENTIAL_CATEGORY_CONFIGS: Record<
   CredentialCategory,
   CredentialCategoryConfig
 > = {
@@ -474,7 +474,7 @@ export const CREDENTIAL_CATEGORY_CONFIGS: Record<
         key: "username",
         storage: 'core',
         get label() { return t('credential-types.key-id-client-id') },
-        get placeholder() { return t('credential-types.es-akiaiosfodnn7example') },
+        get placeholder() { return t('credential-types.es-id-chiave') },
         type: 'text',
         mono: true,
         colSpan: 2,
@@ -734,7 +734,7 @@ export const CREDENTIAL_CATEGORY_CONFIGS: Record<
         key: 'private_key',
         storage: 'extra',
         get label() { return t('credential-types.chiave-privata-pem-openssh') },
-        get placeholder() { return t('credential-types.begin-openssh-private-key') },
+        get placeholder() { return t('credential-types.incolla-chiave-privata') },
         type: 'secret-textarea',
         mono: true,
         secret: true,
@@ -938,20 +938,26 @@ export function maskSecretValue(
   return '•'.repeat(Math.min(20, Math.max(10, value.length)))
 }
 
-export function getIdentityFullName(fields: Record<string, string>): string {
-  return [
+function trimmedValues(values: readonly (string | undefined)[]): string[] {
+  const result: string[] = []
+  for (const value of values) {
+    const trimmed = value?.trim()
+    if (trimmed) result.push(trimmed)
+  }
+  return result
+}
+
+function getIdentityFullName(fields: Record<string, string>): string {
+  return trimmedValues([
     fields.identity_title,
     fields.first_name,
     fields.middle_name,
     fields.last_name,
-  ]
-    .map((s) => s?.trim())
-    .filter(Boolean)
-    .join(' ')
+  ]).join(' ')
 }
 
-export function getIdentityAddress(fields: Record<string, string>): string {
-  return [
+function getIdentityAddress(fields: Record<string, string>): string {
+  return trimmedValues([
     fields.address1,
     fields.address2,
     fields.address3,
@@ -959,90 +965,7 @@ export function getIdentityAddress(fields: Record<string, string>): string {
     fields.state,
     fields.postal_code,
     fields.country,
-  ]
-    .map((s) => s?.trim())
-    .filter(Boolean)
-    .join(', ')
-}
-
-export function getCredentialSubtitle(cred: Credential): string {
-  const fields = cred.fields ?? {}
-  switch (cred.category) {
-    case 'passkey': {
-      const parts = [
-        fields.rp_name || fields.rp_id,
-        cred.username || fields.user_display_name,
-      ].filter(Boolean)
-      return parts.join(' · ') || cred.url || t('credential-types.passkey-fido2')
-    }
-    case 'identity': {
-      const fullName = getIdentityFullName(fields)
-      const parts = [
-        fullName,
-        cred.username || fields.phone,
-        fields.company,
-      ].filter(Boolean)
-      return parts.join(' · ') || getIdentityAddress(fields) || t('credential-types.identita')
-    }
-    case 'note': {
-      const firstLine = cred.notes
-        .split('\n')
-        .map((line) => line.trim())
-        .find(Boolean)
-      return firstLine || t('credential-types.nota-cifrata')
-    }
-    case 'database': {
-      const dbConfig = getCategoryConfig(t('credential-types.database-1'))
-      const dbTypeField = dbConfig.fields.find((f) => f.key === 'db_type')
-      const engine =
-        fields.db_type && dbTypeField
-          ? getSelectOptionLabel(dbTypeField, fields.db_type)
-          : ''
-      const hostPort = cred.url
-        ? fields.port
-          ? `${cred.url}:${fields.port}`
-          : cred.url
-        : ''
-      const parts = [engine, hostPort || cred.username].filter(Boolean)
-      return parts.join(' · ') || t('credential-types.database-2')
-    }
-    case 'ssh': {
-      if (cred.username && cred.url) {
-        return fields.port
-          ? `${cred.username}@${cred.url}:${fields.port}`
-          : `${cred.username}@${cred.url}`
-      }
-      return cred.url || cred.username || t('credential-types.server-ssh')
-    }
-    case 'api_key':
-    case 'oauth2_client': {
-      const envLabel = fields.environment
-        ? (ENVIRONMENT_OPTIONS.find((opt) => opt.value === fields.environment)
-            ?.label ?? fields.environment)
-        : ''
-      const parts = [fields.provider, envLabel, cred.username || cred.url].filter(
-        Boolean,
-      )
-      return (
-        parts.join(' · ') ||
-        (cred.category === 'oauth2_client'
-          ? t('credential-types.client-oauth2')
-          : t('credential-types.api-key'))
-      )
-    }
-    case 'card': {
-      const last4 = cred.password.replace(/\s+/g, '').slice(-4)
-      const masked = last4 ? `•••• ${last4}` : ''
-      const parts = [fields.brand, masked, cred.username].filter(Boolean)
-      return parts.join(' · ') || t('credential-types.carta-di-pagamento')
-    }
-    case 'license': {
-      const parts = [fields.product, cred.username, cred.url].filter(Boolean)
-      return parts.join(' · ') || t('credential-types.licenza-software-1')
-    }
-    default:
-      return cred.username || cred.url || t('credential-types.nessun-username')
-  }
+  ]).join(', ')
 }
 
 export function getCredentialQuickCopy(cred: Credential): {
@@ -1274,24 +1197,20 @@ export function parseCredentialTags(cred: Credential): string[] {
     try {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed)) {
-        return parsed
-          .map((t) => String(t).trim())
-          .filter(Boolean)
+        return parsed.flatMap((tag) => {
+          const trimmed = String(tag).trim()
+          return trimmed ? [trimmed] : []
+        })
       }
     } catch {
       // fallback to comma split
     }
   }
-  return raw
-    .split(',')
-    .map((t) => t.trim())
-    .filter(Boolean)
+  return trimmedValues(raw.split(','))
 }
 
 export function serializeCredentialTags(tags: string[]): string {
-  const unique = Array.from(
-    new Set(tags.map((t) => t.trim()).filter(Boolean)),
-  )
+  const unique = Array.from(new Set(trimmedValues(tags)))
   return unique.join(', ')
 }
 
@@ -1337,8 +1256,8 @@ export const CUSTOM_FIELD_TYPE_OPTIONS: readonly CustomFieldTypeOption[] = [
 
 // ID di collegamento compatibili con Bitwarden LinkedIdType
 export const LINKED_ID_USERNAME = 100
-export const LINKED_ID_PASSWORD = 101
-export const LINKED_ID_URI = 102
+const LINKED_ID_PASSWORD = 101
+const LINKED_ID_URI = 102
 
 export const LINKED_FIELD_OPTIONS: readonly { value: number; label: string }[] = [
   { value: LINKED_ID_USERNAME, label: 'Username' },
