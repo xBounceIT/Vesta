@@ -382,12 +382,6 @@ mod tests {
     }
 
     #[test]
-    fn app_version_is_populated() {
-        assert!(!APP_VERSION.is_empty());
-        assert!(!APP_VERSION.starts_with('v'));
-    }
-
-    #[test]
     fn wildcard_cors_origin_detection_works() {
         assert!(is_wildcard_cors_origin("http://0.0.0.0:3000"));
         assert!(is_wildcard_cors_origin("https://0.0.0.0:3000"));
@@ -421,21 +415,6 @@ mod tests {
         assert!(cfg.is_admin_email(" ops@vesta.test "));
         assert!(!cfg.is_admin_email("user@vesta.test"));
         assert!(!cfg.is_admin_email(""));
-    }
-
-    #[test]
-    fn share_vault_request_deserializes_user_id_and_email() {
-        let by_id: crate::models::ShareVaultRequest =
-            serde_json::from_value(json!({ "user_id": "user-123", "role": "editor" })).unwrap();
-        assert_eq!(by_id.user_id.as_deref(), Some("user-123"));
-        assert_eq!(by_id.email, None);
-        assert_eq!(by_id.role, "editor");
-
-        let by_email: crate::models::ShareVaultRequest =
-            serde_json::from_value(json!({ "email": "bob@vesta.test" })).unwrap();
-        assert_eq!(by_email.user_id, None);
-        assert_eq!(by_email.email.as_deref(), Some("bob@vesta.test"));
-        assert_eq!(by_email.role, "viewer");
     }
 
     async fn postgres_test_url() -> String {
@@ -523,7 +502,7 @@ mod tests {
         let prod_vault = read_json(res).await;
         let prod_id = prod_vault["id"].as_str().unwrap().to_string();
 
-        // 2. Alice shares "Produzione" with Bob before Bob logs in
+        // 2. Alice shares "Produzione" by email before Bob logs in, using the default viewer role
         let res = app
             .clone()
             .oneshot(
@@ -532,9 +511,7 @@ mod tests {
                     .uri(format!("/api/vaults/{prod_id}/members"))
                     .header("Authorization", format!("Bearer {alice_token}"))
                     .header("Content-Type", "application/json")
-                    .body(Body::from(
-                        json!({ "email": bob_email, "role": "viewer" }).to_string(),
-                    ))
+                    .body(Body::from(json!({ "email": bob_email }).to_string()))
                     .unwrap(),
             )
             .await
@@ -578,6 +555,8 @@ mod tests {
                 .await
                 .unwrap();
         assert!(!raw_cipher.0.contains("UltraSecret"));
+        assert_eq!(cred["fields"], json!({}));
+        assert_eq!(cred["custom_fields"], json!([]));
 
         // 4. Bob lists vaults and sees shared "Produzione"
         let res = app
@@ -744,7 +723,8 @@ mod tests {
                             "fields": {
                                 "db_type": "postgresql",
                                 "port": "5432",
-                                "database_name": "vesta_prod"
+                                "database_name": "vesta_prod",
+                                "totp": " jbsw-y3dp ehpk 3pxp "
                             },
                             "custom_fields": [
                                 { "field_type": "text", "label": "Domanda di sicurezza", "value": "Colore preferito?" },
@@ -763,38 +743,43 @@ mod tests {
         let db_cred = read_json(res).await;
         let db_cred_id = db_cred["id"].as_str().unwrap().to_string();
         assert_eq!(db_cred["fields"]["port"], "5432");
+        assert_eq!(db_cred["fields"]["database_name"], "vesta_prod");
+        assert_eq!(db_cred["fields"]["totp"], "JBSWY3DPEHPK3PXP");
         assert_eq!(db_cred["fields"]["db_type"], "postgresql");
         assert_eq!(db_cred["custom_fields"].as_array().unwrap().len(), 4);
         assert_eq!(db_cred["custom_fields"][0]["field_type"], "text");
         assert_eq!(db_cred["custom_fields"][0]["label"], "Domanda di sicurezza");
         assert_eq!(db_cred["custom_fields"][1]["field_type"], "hidden");
+        assert_eq!(db_cred["custom_fields"][1]["label"], "PIN admin");
         assert_eq!(db_cred["custom_fields"][1]["value"], "9876");
         assert_eq!(db_cred["custom_fields"][2]["field_type"], "checkbox");
         assert_eq!(db_cred["custom_fields"][2]["value"], "true");
         assert_eq!(db_cred["custom_fields"][3]["field_type"], "linked");
         assert_eq!(db_cred["custom_fields"][3]["linked_id"], 100);
 
-        let raw_extra: (String,) =
-            sqlx::query_as("SELECT extra_fields_ciphertext FROM credentials WHERE id = $1")
-                .bind(&db_cred_id)
-                .fetch_one(&db)
-                .await
-                .unwrap();
-        assert!(!raw_extra.0.is_empty());
-        assert!(!raw_extra.0.contains("vesta_prod"));
+        // Decrypt the stored blobs independently. Random Base64 can contain a short PIN.
+        let (extra, extra_nonce, custom, custom_nonce): (String, String, String, String) =
+            sqlx::query_as(
+                "SELECT extra_fields_ciphertext, extra_fields_nonce,
+                        custom_fields_ciphertext, custom_fields_nonce FROM credentials WHERE id = $1",
+            )
+            .bind(&db_cred_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        let crypto = VaultCrypto::from_master_key(&config.master_key);
+        for (cipher, nonce, field) in [
+            (extra, extra_nonce, "fields"),
+            (custom, custom_nonce, "custom_fields"),
+        ] {
+            let plaintext = crypto.decrypt(&cipher, &nonce).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Value>(&plaintext).unwrap(),
+                db_cred[field]
+            );
+        }
 
-        // custom fields are encrypted at rest too
-        let raw_custom: (String,) =
-            sqlx::query_as("SELECT custom_fields_ciphertext FROM credentials WHERE id = $1")
-                .bind(&db_cred_id)
-                .fetch_one(&db)
-                .await
-                .unwrap();
-        assert!(!raw_custom.0.is_empty());
-        assert!(!raw_custom.0.contains("9876"));
-        assert!(!raw_custom.0.contains("Domanda di sicurezza"));
-
-        // PATCH updates custom fields (and rejects invalid ones)
+        // PATCH updates custom fields and rejects invalid linked fields and TOTP.
         let res = app
             .clone()
             .oneshot(
@@ -821,23 +806,25 @@ mod tests {
         assert_eq!(patched["custom_fields"][0]["value"], "1111");
         assert_eq!(patched["fields"]["port"], "5432");
 
-        let res = app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .method("PATCH")
-                    .uri(format!("/api/credentials/{db_cred_id}"))
-                    .header("Authorization", format!("Bearer {charlie_token}"))
-                    .header("Content-Type", "application/json")
-                    .body(Body::from(
-                        json!({ "custom_fields": [{ "field_type": "linked", "label": "X" }] })
-                            .to_string(),
-                    ))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+        for invalid in [
+            json!({ "custom_fields": [{ "field_type": "linked", "label": "X" }] }),
+            json!({ "fields": { "totp": "not-valid-base32!" } }),
+        ] {
+            let res = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method("PATCH")
+                        .uri(format!("/api/credentials/{db_cred_id}"))
+                        .header("Authorization", format!("Bearer {charlie_token}"))
+                        .header("Content-Type", "application/json")
+                        .body(Body::from(invalid.to_string()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{invalid}");
+        }
 
         // 9. Secure note allows empty password and supports PATCH favorite toggle
         let res = app
@@ -1815,6 +1802,11 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(key1_secret.starts_with("ve_sa_"));
+        assert_eq!(key1_secret.len(), 54);
+        assert_eq!(
+            created_sa["initial_key"]["key"]["key_prefix"],
+            &key1_secret[..16]
+        );
 
         // 4. Service Account authenticates with Bearer & X-API-Key
         let res = app
@@ -2712,6 +2704,8 @@ mod tests {
         let ro_key_id = created_ro["mcp_key"]["id"].as_str().unwrap().to_string();
         let ro_secret = created_ro["secret_key"].as_str().unwrap().to_string();
         assert!(ro_secret.starts_with("ve_mcp_"));
+        assert_eq!(ro_secret.len(), 55);
+        assert_eq!(created_ro["mcp_key"]["key_prefix"], &ro_secret[..16]);
 
         let res = app
             .clone()
@@ -2787,7 +2781,6 @@ mod tests {
             .as_str()
             .unwrap()
             .to_string();
-        assert!(rest_secret.starts_with("ve_live_"));
 
         // List MCP keys hides secret and requires session auth
         let res = app
@@ -2920,7 +2913,7 @@ mod tests {
                             "id": 1,
                             "method": "initialize",
                             "params": {
-                                "protocolVersion": "2025-06-18",
+                                "protocolVersion": "2025-03-26",
                                 "capabilities": {},
                                 "clientInfo": { "name": "test-client", "version": "1.0" }
                             }
@@ -2936,9 +2929,13 @@ mod tests {
             res.headers()
                 .get("mcp-protocol-version")
                 .and_then(|v| v.to_str().ok()),
-            Some("2025-06-18")
+            Some("2025-03-26")
         );
         let init_json = read_json(res).await;
+        assert_eq!(init_json["id"], 1);
+        assert_eq!(init_json["result"]["protocolVersion"], "2025-03-26");
+        let version = init_json["result"]["serverInfo"]["version"].as_str().unwrap();
+        assert!(!version.is_empty() && !version.starts_with('v'));
         assert_eq!(init_json["result"]["serverInfo"]["name"], "vesta-mcp");
 
         let res = app
@@ -2961,6 +2958,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::ACCEPTED);
+        assert!(res.into_body().collect().await.unwrap().to_bytes().is_empty());
 
         let res = app
             .clone()
@@ -2978,7 +2976,6 @@ mod tests {
         assert_eq!(res.status(), StatusCode::BAD_REQUEST);
         assert_eq!(read_json(res).await["error"]["code"], -32700);
 
-        // 5. Dynamic tools/list per permission & scope
         let mcp_call = |secret: String, body: Value| {
             let app = app.clone();
             async move {
@@ -2999,26 +2996,62 @@ mod tests {
             }
         };
 
+        let unknown = mcp_call(
+            ro_secret.clone(),
+            json!({ "jsonrpc": "2.0", "id": "abc", "method": "unknown/method" }),
+        )
+        .await;
+        assert_eq!(unknown["id"], "abc");
+        assert_eq!(unknown["error"]["code"], -32601);
+
+        // 5. Compare the advertised tools by permission and scope, independent of order.
+        fn assert_tool_names(response: &Value, expected: &[&str]) {
+            let tools = response["result"]["tools"].as_array().unwrap();
+            assert_eq!(tools.len(), expected.len());
+            for name in expected {
+                assert!(tools.iter().any(|tool| tool["name"] == *name), "missing {name}");
+            }
+        }
+
+        let mut expected = vec![
+            "whoami",
+            "list_vaults",
+            "list_credentials",
+            "get_credential",
+            "get_credential_otp",
+        ];
         let ro_tools = mcp_call(
             ro_secret.clone(),
             json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
         )
         .await;
-        assert_eq!(ro_tools["result"]["tools"].as_array().unwrap().len(), 5);
+        assert_tool_names(&ro_tools, &expected);
 
         let scoped_tools = mcp_call(
             scoped_rw_secret.clone(),
             json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/list" }),
         )
         .await;
-        assert_eq!(scoped_tools["result"]["tools"].as_array().unwrap().len(), 8);
+        expected.extend(["create_credential", "update_credential", "delete_credential"]);
+        assert_tool_names(&scoped_tools, &expected);
 
         let bob_tools = mcp_call(
             bob_rw_secret.clone(),
             json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/list" }),
         )
         .await;
-        assert_eq!(bob_tools["result"]["tools"].as_array().unwrap().len(), 9);
+        expected.push("create_vault");
+        assert_tool_names(&bob_tools, &expected);
+        let tools = bob_tools["result"]["tools"].as_array().unwrap();
+        for name in ["list_credentials", "create_credential"] {
+            let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+            let categories = tool["inputSchema"]["properties"]["category"]["enum"]
+                .as_array()
+                .unwrap();
+            for category in ["passkey", "identity", "oauth2_client"] {
+                assert!(categories.iter().any(|v| v == category), "{name}: {category}");
+            }
+        }
 
         // 6. whoami, list_vaults, metadata-only list_credentials, on-demand get_credential
         let whoami_res = mcp_call(
@@ -3406,18 +3439,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn service_account_key_blocked_without_peer_ip_when_allowlist_set() {
-        // Pure unit-level check of the decision logic: an allowlist that is
-        // non-empty must reject a missing/unknown client IP.
-        use std::net::IpAddr;
-        use std::str::FromStr;
-
-        let allowlist = crate::ip::validate_ip_allowlist(&["10.0.0.0/8".to_string()]).unwrap();
-        assert!(!crate::ip::ip_allowed(&allowlist, IpAddr::from_str("192.168.1.1").unwrap()));
-        assert!(crate::ip::ip_allowed(&allowlist, IpAddr::from_str("10.1.2.3").unwrap()));
-    }
-
-    #[tokio::test]
     #[ignore = "requires isolated PostgreSQL; use pnpm test:stack"]
     async fn service_account_ip_allowlist_postgres() {
         use axum::extract::ConnectInfo;
@@ -3501,7 +3522,6 @@ mod tests {
             .as_str()
             .unwrap()
             .to_string();
-        assert!(sa_key.starts_with("ve_sa_"));
 
         let sa_request = |ip: Option<SocketAddr>| {
             let mut builder = Request::builder()

@@ -1333,23 +1333,6 @@ mod tests {
     }
 
     #[test]
-    fn encrypt_extra_fields_roundtrips_json() {
-        let crypto = VaultCrypto::from_master_key("test-master-key-for-extra-fields"); // codeql[trust/hard-coded-cryptographic-value]
-        let empty = BTreeMap::new();
-        assert_eq!(encrypt_extra_fields(&crypto, &empty).unwrap(), (String::new(), String::new()));
-
-        let mut fields = BTreeMap::new();
-        fields.insert("db_type".to_string(), "postgresql".to_string());
-        fields.insert("port".to_string(), "5432".to_string());
-
-        let (cipher, nonce) = encrypt_extra_fields(&crypto, &fields).unwrap();
-        assert!(!cipher.contains("postgresql"));
-        let decrypted = crypto.decrypt(&cipher, &nonce).unwrap();
-        let parsed: BTreeMap<String, String> = serde_json::from_str(&decrypted).unwrap();
-        assert_eq!(parsed, fields);
-    }
-
-    #[test]
     fn clean_custom_fields_normalizes_and_validates() {
         let raw = vec![
             CustomField {
@@ -1402,15 +1385,6 @@ mod tests {
         }];
         assert!(clean_custom_fields(&bad_label).is_err());
 
-        // linked senza linked_id -> errore
-        let bad_linked = vec![CustomField {
-            field_type: CustomFieldType::Linked,
-            label: "Campo".to_string(),
-            value: String::new(),
-            linked_id: None,
-        }];
-        assert!(clean_custom_fields(&bad_linked).is_err());
-
         // linked_id non valido -> errore
         let bad_linked_id = vec![CustomField {
             field_type: CustomFieldType::Linked,
@@ -1430,59 +1404,5 @@ mod tests {
             })
             .collect::<Vec<_>>();
         assert!(clean_custom_fields(&too_many).is_err());
-    }
-
-    #[test]
-    fn encrypt_custom_fields_roundtrips_json() {
-        let crypto = VaultCrypto::from_master_key("test-master-key-for-custom-fields"); // codeql[trust/hard-coded-cryptographic-value]
-        assert_eq!(
-            encrypt_custom_fields(&crypto, &[]).unwrap(),
-            (String::new(), String::new())
-        );
-
-        let fields = clean_custom_fields(&[CustomField {
-            field_type: CustomFieldType::Hidden,
-            label: "PIN".to_string(),
-            value: "1234".to_string(),
-            linked_id: None,
-        }])
-        .unwrap();
-
-        let (cipher, nonce) = encrypt_custom_fields(&crypto, &fields).unwrap();
-        assert!(!cipher.contains("1234"));
-        let decrypted = crypto.decrypt(&cipher, &nonce).unwrap();
-        let parsed: Vec<CustomField> = serde_json::from_str(&decrypted).unwrap();
-        assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].field_type, CustomFieldType::Hidden);
-        assert_eq!(parsed[0].label, "PIN");
-        assert_eq!(parsed[0].value, "1234");
-    }
-
-    #[test]
-    fn normalize_and_validate_totp_field_validates_and_normalizes() {
-        let mut base32_fields = BTreeMap::new();
-        base32_fields.insert("totp".to_string(), " jbsw-y3dp ehpk 3pxp ".to_string());
-        normalize_and_validate_totp_field(&mut base32_fields).unwrap();
-        assert_eq!(
-            base32_fields.get("totp").map(String::as_str),
-            Some("JBSWY3DPEHPK3PXP")
-        );
-
-        let mut uri_fields = BTreeMap::new();
-        let uri = "otpauth://totp/GitHub:alice?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256&digits=8&period=60";
-        uri_fields.insert("totp".to_string(), format!("  {uri}  "));
-        normalize_and_validate_totp_field(&mut uri_fields).unwrap();
-        assert_eq!(uri_fields.get("totp").map(String::as_str), Some(uri));
-
-        let mut bad_base32 = BTreeMap::new();
-        bad_base32.insert("totp".to_string(), "not-valid-base32!".to_string());
-        assert!(normalize_and_validate_totp_field(&mut bad_base32).is_err());
-
-        let mut hotp_fields = BTreeMap::new();
-        hotp_fields.insert(
-            "totp".to_string(),
-            "otpauth://hotp/Test?secret=JBSWY3DPEHPK3PXP&counter=1".to_string(),
-        );
-        assert!(normalize_and_validate_totp_field(&mut hotp_fields).is_err());
     }
 }

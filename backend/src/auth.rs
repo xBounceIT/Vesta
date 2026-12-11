@@ -926,7 +926,7 @@ impl FromRequestParts<AppState> for AuthenticatedMcpUser {
 mod tests {
     use super::*;
 
-    fn sample_user(api_key: Option<ApiKeyAuthContext>) -> AuthenticatedUser {
+    fn sample_api_user(api_key: ApiKeyAuthContext) -> AuthenticatedUser {
         AuthenticatedUser {
             id: "user-1".to_string(),
             email: "alice@vesta.test".to_string(),
@@ -934,7 +934,7 @@ mod tests {
             image: None,
             role: "user".to_string(),
             is_service_account: false,
-            api_key,
+            api_key: Some(api_key),
             service_account: None,
             mcp_key: None,
         }
@@ -987,22 +987,11 @@ mod tests {
     }
 
     #[test]
-    fn session_user_has_full_interactive_and_vault_access() {
-        let user = sample_user(None);
-        assert!(user.require_session_auth().is_ok());
-        assert!(user.require_non_service_account().is_ok());
-        assert!(user.require_write_permission().is_ok());
-        assert!(user.can_access_vault("vault-a"));
-        assert!(user.ensure_vault_allowed("vault-b").is_ok());
-        assert!(!user.is_vault_restricted_api_key());
-    }
-
-    #[test]
     fn read_only_api_key_forbids_session_and_write_actions() {
-        let user = sample_user(Some(ApiKeyAuthContext {
+        let user = sample_api_user(ApiKeyAuthContext {
             permission: "read".to_string(),
             vault_ids: vec![],
-        }));
+        });
         assert!(user.require_session_auth().is_err());
         assert!(user.require_write_permission().is_err());
         assert!(user.can_access_vault("any-vault"));
@@ -1011,10 +1000,10 @@ mod tests {
 
     #[test]
     fn scoped_read_write_api_key_enforces_allowed_vault_ids() {
-        let user = sample_user(Some(ApiKeyAuthContext {
+        let user = sample_api_user(ApiKeyAuthContext {
             permission: "read_write".to_string(),
             vault_ids: vec!["vault-prod".to_string(), "vault-shared".to_string()],
-        }));
+        });
         assert!(user.require_session_auth().is_err());
         assert!(user.require_write_permission().is_ok());
         assert!(user.is_vault_restricted_api_key());

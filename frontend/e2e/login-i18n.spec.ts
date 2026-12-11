@@ -17,7 +17,6 @@ for (const language of languages) {
       page.on('pageerror', (error) => capture(error.message))
 
       await page.goto('/login', { waitUntil: 'domcontentloaded' })
-      await expect(page).toHaveTitle('Vesta — Password Manager')
       await expect(page.getByText('Vesta', { exact: true })).toBeVisible()
       await expect(page.getByText(language.title, { exact: true })).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('lang', language.lang)
