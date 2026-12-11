@@ -211,9 +211,8 @@ export const t = ((key: unknown, options?: unknown) => {
  * impostata. Da usare con <I18nextProvider> nel root durante la SSR così
  * useTranslation() nei componenti figli è request-scoped.
  */
-export function getSsrI18n(): typeof i18n {
-  const lang = languageFromCurrentRequest() ?? DEFAULT_LANGUAGE
-  return i18n.cloneInstance({ lng: lang })
-}
+export const getRenderI18n = createIsomorphicFn()
+  .server(() => i18n.cloneInstance({ lng: languageFromCurrentRequest() ?? DEFAULT_LANGUAGE }))
+  .client(() => i18n)
 
 export default i18n

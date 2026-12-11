@@ -180,7 +180,31 @@ function AlertDialogCancel({
   )
 }
 
+function DestructiveConfirmation({
+  title, children, cancelLabel, actionLabel, onConfirm,
+}: {
+  title: React.ReactNode
+  children: React.ReactNode
+  cancelLabel: string
+  actionLabel: string
+  onConfirm: () => void
+}) {
+  return (
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{title}</AlertDialogTitle>
+        <AlertDialogDescription>{children}</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
+        <AlertDialogAction variant="destructive" onClick={onConfirm}>{actionLabel}</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  )
+}
+
 export {
+  DestructiveConfirmation,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,

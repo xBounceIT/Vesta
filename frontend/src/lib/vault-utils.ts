@@ -115,29 +115,21 @@ export function getInitials(nameOrEmail?: string | null): string {
   return cleaned.slice(0, 2).toUpperCase()
 }
 
-function intlLocale(): string {
-  return i18n.language === 'en' ? 'en-GB' : 'it-IT'
+const formatters = {
+  'en-GB': {
+    time: new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }),
+    short: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+    relative: new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+  },
+  'it-IT': {
+    time: new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }),
+    short: new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }),
+    relative: new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }),
+  },
 }
 
-// i18n.language e' reactive: i formatter vengono ricreati quando cambia lingua
-const formatterCache = new Map<string, Intl.DateTimeFormat>()
-
-function getFormatter(
-  kind: 'relative' | 'short' | 'time',
-): Intl.DateTimeFormat {
-  const locale = intlLocale()
-  const key = `${locale}:${kind}`
-  const cached = formatterCache.get(key)
-  if (cached) return cached
-  const options =
-    kind === 'time'
-      ? { hour: '2-digit', minute: '2-digit' } as const
-      : kind === 'short'
-        ? { day: 'numeric', month: 'short', year: 'numeric' } as const
-        : { day: '2-digit', month: 'short', year: 'numeric' } as const
-  const fmt = new Intl.DateTimeFormat(locale, options)
-  formatterCache.set(key, fmt)
-  return fmt
+function getFormatter(kind: 'relative' | 'short' | 'time') {
+  return formatters[i18n.language === 'en' ? 'en-GB' : 'it-IT'][kind]
 }
 
 const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000

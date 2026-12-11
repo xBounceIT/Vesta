@@ -25,30 +25,29 @@ interface GroupDialogProps {
   onSaved: (group: Group) => void
 }
 
-export function GroupDialog({
+export function GroupDialog(props: GroupDialogProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <GroupForm key={props.editingGroup?.id} {...props} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function GroupForm({
   open,
   onOpenChange,
   editingGroup,
   onSaved,
 }: GroupDialogProps) {
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [color, setColor] = useState('indigo')
+  const [name, setName] = useState(editingGroup?.name ?? '')
+  const [description, setDescription] = useState(editingGroup?.description ?? '')
+  const [color, setColor] = useState(editingGroup?.color ?? 'indigo')
   const [memberInput, setMemberInput] = useState('')
   const [selectedMembers, setSelectedMembers] = useState<UserSummary[]>([])
   const [suggestions, setSuggestions] = useState<UserSummary[]>([])
   const [submitting, setSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (open) {
-      setName(editingGroup?.name ?? '')
-      setDescription(editingGroup?.description ?? '')
-      setColor(editingGroup?.color ?? 'indigo')
-      setMemberInput('')
-      setSelectedMembers([])
-      setSuggestions([])
-    }
-  }, [open, editingGroup])
 
   useEffect(() => {
     if (!open || editingGroup) return
@@ -120,140 +119,139 @@ export function GroupDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Users className="size-5 text-primary" />
-            {editingGroup ? t('group-dialog.modifica-gruppo') : t('group-dialog.nuovo-gruppo')}
-          </DialogTitle>
-          <DialogDescription>
-            {editingGroup
-              ? t('group-dialog.aggiorna-il-nome-la-descrizione-o-il-colore-del-')
-              : t('group-dialog.raggruppa-gli-utenti-per-condividere-cartelle-o-')}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2">
+          <Users className="size-5 text-primary" />
+          {editingGroup ? t('group-dialog.modifica-gruppo') : t('group-dialog.nuovo-gruppo')}
+        </DialogTitle>
+        <DialogDescription>
+          {editingGroup
+            ? t('group-dialog.aggiorna-il-nome-la-descrizione-o-il-colore-del-')
+            : t('group-dialog.raggruppa-gli-utenti-per-condividere-cartelle-o-')}
+        </DialogDescription>
+      </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="group-name">{t('group-dialog.nome-gruppo')}</Label>
-              <Input
-                id="group-name"
-                placeholder={t('group-dialog.es-devops-engineering-marketing')}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoFocus
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>{t('group-dialog.colore')}</Label>
-              <VaultColorPicker value={color} onChange={setColor} />
-            </div>
-          </div>
-
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="group-desc">{t('group-dialog.descrizione-opzionale')}</Label>
-            <Textarea
-              id="group-desc"
-              placeholder={t('group-dialog.chi-fa-parte-di-questo-gruppo-o-quale-area-gesti')}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="min-h-16"
+            <Label htmlFor="group-name">{t('group-dialog.nome-gruppo')}</Label>
+            <Input
+              id="group-name"
+              placeholder={t('group-dialog.es-devops-engineering-marketing')}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoFocus
+              required
             />
           </div>
 
-          {!editingGroup && (
-            <div className="space-y-2">
-              <Label htmlFor="group-initial-member">
-                {t('group-dialog.aggiungi-membri-iniziali-opzionale')}</Label>
-              <Input
-                id="group-initial-member"
-                type="text"
-                placeholder={t('group-dialog.cerca-utenti-per-nome-o-email')}
-                value={memberInput}
-                onChange={(e) => setMemberInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    if (suggestions.length > 0) {
-                      addMember(suggestions[0])
-                    }
-                  }
-                }}
-              />
+          <div className="space-y-2">
+            <Label>{t('group-dialog.colore')}</Label>
+            <VaultColorPicker value={color} onChange={setColor} />
+          </div>
+        </div>
 
-              {selectedMembers.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {selectedMembers.map((u) => (
-                    <Badge
-                      key={u.id}
-                      variant="secondary"
-                      className="gap-1 pr-1 pl-2 text-xs"
-                    >
-                      <span>
-                        {u.name}{' '}
-                        <span className="text-muted-foreground">
-                          ({u.email})
-                        </span>
+        <div className="space-y-1.5">
+          <Label htmlFor="group-desc">{t('group-dialog.descrizione-opzionale')}</Label>
+          <Textarea
+            id="group-desc"
+            placeholder={t('group-dialog.chi-fa-parte-di-questo-gruppo-o-quale-area-gesti')}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="min-h-16"
+          />
+        </div>
+
+        {!editingGroup && (
+          <div className="space-y-2">
+            <Label htmlFor="group-initial-member">
+              {t('group-dialog.aggiungi-membri-iniziali-opzionale')}</Label>
+            <Input
+              id="group-initial-member"
+              type="text"
+              placeholder={t('group-dialog.cerca-utenti-per-nome-o-email')}
+              value={memberInput}
+              onChange={(e) => setMemberInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  if (suggestions.length > 0) {
+                    addMember(suggestions[0])
+                  }
+                }
+              }}
+            />
+
+            {selectedMembers.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {selectedMembers.map((u) => (
+                  <Badge
+                    key={u.id}
+                    variant="secondary"
+                    className="gap-1 pr-1 pl-2 text-xs"
+                  >
+                    <span>
+                      {u.name}{' '}
+                      <span className="text-muted-foreground">
+                        ({u.email})
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => removeMember(u.id)}
-                        className="rounded-md p-0.5 hover:bg-background/60"
-                        aria-label={t('group-dialog.rimuovi-v0', { v0: u.name })}
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeMember(u.id)}
+                      className="rounded-md p-0.5 hover:bg-background/60"
+                      aria-label={t('group-dialog.rimuovi-v0', { v0: u.name })}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            )}
+
+            {suggestions.length > 0 && (
+              <div className="rounded-lg border bg-muted/30 p-2">
+                <p className="mb-1.5 px-1 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                  {t('group-dialog.utenti-della-piattaforma')}</p>
+                <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                  {suggestions.slice(0, 8).map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => addMember(u)}
+                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent"
+                    >
+                      <UserCheck className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate font-medium">{u.name}</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {u.email}
+                      </span>
+                    </button>
                   ))}
                 </div>
-              )}
+              </div>
+            )}
+          </div>
+        )}
 
-              {suggestions.length > 0 && (
-                <div className="rounded-lg border bg-muted/30 p-2">
-                  <p className="mb-1.5 px-1 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                    {t('group-dialog.utenti-della-piattaforma')}</p>
-                  <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                    {suggestions.slice(0, 8).map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => addMember(u)}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent"
-                      >
-                        <UserCheck className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="truncate font-medium">{u.name}</span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {u.email}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              {t('group-dialog.annulla')}</Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting
-                ? 'Salvataggio...'
-                : editingGroup
-                  ? t('group-dialog.salva-modifiche')
-                  : t('group-dialog.crea-gruppo')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <DialogFooter className="pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            {t('group-dialog.annulla')}</Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting
+              ? 'Salvataggio...'
+              : editingGroup
+                ? t('group-dialog.salva-modifiche')
+                : t('group-dialog.crea-gruppo')}
+          </Button>
+        </DialogFooter>
+      </form>
+    </>
   )
 }

@@ -52,7 +52,8 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { getVaultDisplayIcon, VaultIcon } from '@/components/vault-icon'
+import { VaultIcon } from '@/components/vault-icon'
+import { getVaultDisplayIcon } from '@/lib/vault-icons'
 import type { Group, UserRole, Vault } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { getInitials, getVaultColor } from '@/lib/vault-utils'
@@ -454,8 +455,8 @@ export function AppSidebar({
 
   // Gruppi collassati nella sidebar, persistiti in localStorage
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<
-    ReadonlySet<string>
-  >(() => new Set())
+    ReadonlySet<string> | null
+  >(null)
 
   useEffect(() => {
     try {
@@ -473,6 +474,18 @@ export function AppSidebar({
     }
   }, [])
 
+  useEffect(() => {
+    if (!collapsedGroupIds) return
+    try {
+      localStorage.setItem(
+        COLLAPSED_GROUPS_STORAGE_KEY,
+        JSON.stringify([...collapsedGroupIds]),
+      )
+    } catch {
+      // ignora errori di scrittura dello storage
+    }
+  }, [collapsedGroupIds])
+
   const toggleGroupCollapsed = useCallback((groupId: string) => {
     setCollapsedGroupIds((prev) => {
       const next = new Set(prev)
@@ -480,14 +493,6 @@ export function AppSidebar({
         next.delete(groupId)
       } else {
         next.add(groupId)
-      }
-      try {
-        localStorage.setItem(
-          COLLAPSED_GROUPS_STORAGE_KEY,
-          JSON.stringify([...next]),
-        )
-      } catch {
-        // ignora errori di scrittura dello storage
       }
       return next
     })
@@ -520,173 +525,42 @@ export function AppSidebar({
     // pagina non va mai sotto il pulsante.
     <Sidebar collapsible="strip">
       <div className="flex h-full w-full flex-col overflow-hidden">
-        <SidebarHeader
-          className={cn(
-            sidebarInnerWidthClass,
-            'shrink-0 gap-3.5 border-b border-sidebar-border p-3.5 transition-colors duration-200 group-data-[collapsible=strip]:border-transparent sync-security:border-white/20 sync-security:group-data-[collapsible=strip]:border-transparent',
-          )}
-        >
-          {/* mt-1 allinea il centro del toggle (p-3.5 + mt-1 + size-8/2 = 34px)
-              al centro dell'icona del titolo pagina (pt-5 + 28/2 = 34px).
-              Il toggle sta a sinistra del titolo brand: quando la sidebar
-              collassa il titolo sparisce e il toggle resta dov'è, a sinistra
-              nella striscia da 3rem. */}
-          <div className="mt-1 flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="-ml-1.5 shrink-0 text-muted-foreground hover:text-foreground"
-              onClick={toggleSidebar}
-              title={toggleLabel}
-              aria-label={toggleLabel}
-              aria-expanded={!sidebarCollapsed}
-            >
-              {toggleIcon}
-            </Button>
-            <span
-              inert={sidebarCollapsed}
-              aria-hidden={sidebarCollapsed || undefined}
-              className="min-w-0 truncate text-xl leading-none font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=strip]:hidden"
-            >
-              {t('app-sidebar.vesta')}
-            </span>
-            <span
-              inert={sidebarCollapsed}
-              aria-hidden={sidebarCollapsed || undefined}
-              className="shrink-0 self-end pb-0.5 text-[11px] leading-none text-muted-foreground sync-security:text-[#ff9c00]/90 group-data-[collapsible=strip]:hidden"
-            >
-              v{APP_VERSION}
-            </span>
-          </div>
-
-          <div
-            inert={sidebarCollapsed}
-            aria-hidden={sidebarCollapsed || undefined}
-            className={collapsibleFadeClass}
-          >
-            <Button
-              type="button"
-              className="h-9 w-full justify-center gap-2 font-medium shadow-xs"
-              onClick={() => {
-                setOpenMobile(false)
-                onNewCredential()
-              }}
-            >
-              <Plus className="size-4" />
-              {t('app-sidebar.nuova-credenziale')}</Button>
-          </div>
-        </SidebarHeader>
+        <VaultSidebarHeader
+          toggleSidebar={toggleSidebar}
+          toggleLabel={toggleLabel}
+          sidebarCollapsed={sidebarCollapsed}
+          toggleIcon={toggleIcon}
+          setOpenMobile={setOpenMobile}
+          onNewCredential={onNewCredential}
+        />
 
         <SidebarContent
           inert={sidebarCollapsed}
           aria-hidden={sidebarCollapsed || undefined}
           className={cn(sidebarInnerWidthClass, collapsibleFadeClass)}
         >
-        <SidebarGroup className="py-1">
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={selection.type === 'all'}
-                  onClick={() => handleSelect({ type: 'all' })}
-                  className="h-9 pr-8 rounded-md sync-security:data-[active=true]:bg-[#0e1b33] data-[active=true]:font-semibold sync-security:data-[active=true]:text-[#ff9c00]"
-                >
-                  <Layers
-                    className={cn(
-                      'size-4',
-                      selection.type === 'all'
-                        ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
-                        : 'text-muted-foreground',
-                    )}
-                  />
-                  <span>{t('app-sidebar.tutte-le-credenziali')}</span>
-                </SidebarMenuButton>
-                <SidebarMenuBadge
-                  className={cn(menuTrailingBadgeClass, 'text-muted-foreground')}
-                >
-                  {totalCredentialsCount}
-                </SidebarMenuBadge>
-              </SidebarMenuItem>
-
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={selection.type === 'favorites'}
-                  onClick={() => handleSelect({ type: 'favorites' })}
-                  className="h-9 pr-8 rounded-md sync-security:data-[active=true]:bg-[#0e1b33] data-[active=true]:font-semibold sync-security:data-[active=true]:text-[#ff9c00]"
-                >
-                  <Star className="size-4 text-amber-400 sync-security:text-[#ff9c00]" />
-                  <span>{t('app-sidebar.preferiti')}</span>
-                </SidebarMenuButton>
-                <SidebarMenuBadge
-                  className={cn(menuTrailingBadgeClass, 'text-muted-foreground')}
-                >
-                  {favoritesCount}
-                </SidebarMenuBadge>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <CredentialNavigation
+          selection={selection}
+          handleSelect={handleSelect}
+          totalCredentialsCount={totalCredentialsCount}
+          favoritesCount={favoritesCount}
+        />
 
         <SidebarSeparator className="my-1" />
 
-        <SidebarGroup className="py-1">
-          <SidebarGroupLabel className="text-xs font-medium text-muted-foreground">
-            {t('app-sidebar.le-mie-cartelle')}</SidebarGroupLabel>
-          <SidebarGroupAction
-            className={groupActionClass}
-            title={t('app-sidebar.nuova-cartella')}
-            onClick={() => {
-              setOpenMobile(false)
-              onNewVault()
-            }}
-          >
-            <FolderPlus className="size-4 text-muted-foreground" />
-            <span className="sr-only">{t('app-sidebar.nuova-cartella')}</span>
-          </SidebarGroupAction>
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              {myVaults.map((vault) => {
-                const active =
-                  selection.type === 'vault' && selection.vaultId === vault.id
-                return (
-                  <VaultSidebarMenuItem
-                    key={vault.id}
-                    vault={vault}
-                    active={active}
-                    onSelect={() =>
-                      handleSelect({ type: 'vault', vaultId: vault.id })
-                    }
-                    onNewCredential={() => {
-                      setOpenMobile(false)
-                      onNewCredential(vault.id)
-                    }}
-                    onImportVault={() => {
-                      setOpenMobile(false)
-                      onImportVault(vault)
-                    }}
-                    onEditVault={() => {
-                      setOpenMobile(false)
-                      onEditVault(vault)
-                    }}
-                    onShareVault={() => {
-                      setOpenMobile(false)
-                      onShareVault(vault)
-                    }}
-                    onOpenAudit={() => {
-                      setOpenMobile(false)
-                      onOpenAudit(vault)
-                    }}
-                    onDeleteVault={() => {
-                      setOpenMobile(false)
-                      onDeleteVault(vault)
-                    }}
-                  />
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <PersonalVaultNavigation
+          setOpenMobile={setOpenMobile}
+          onNewVault={onNewVault}
+          myVaults={myVaults}
+          selection={selection}
+          handleSelect={handleSelect}
+          onNewCredential={onNewCredential}
+          onImportVault={onImportVault}
+          onEditVault={onEditVault}
+          onShareVault={onShareVault}
+          onOpenAudit={onOpenAudit}
+          onDeleteVault={onDeleteVault}
+        />
 
         <SidebarSeparator className="my-1" />
 
@@ -732,7 +606,7 @@ export function AppSidebar({
                     groupVaults.some((v) => v.id === selection.vaultId)
                   // Se una cartella del gruppo è selezionata, il gruppo resta espanso
                   const collapsed =
-                    collapsedGroupIds.has(group.id) && !childVaultActive
+                    (collapsedGroupIds?.has(group.id) ?? false) && !childVaultActive
                   return (
                     <div key={group.id} className="space-y-0.5">
                       <GroupSidebarMenuItem
@@ -810,280 +684,576 @@ export function AppSidebar({
 
         <SidebarSeparator className="my-1" />
 
-        <SidebarGroup className="py-1">
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              <SidebarMenuItem>
-                <div className="flex h-9 items-center gap-2 px-2 pr-8 text-sm text-muted-foreground sync-security:text-[#ff9c00]">
-                  <Share2 className="size-4 shrink-0" />
-                  <span className="truncate text-[11px] font-bold tracking-[0.14em] uppercase">
-                    {t('app-sidebar.condivise-con-me')}</span>
-                </div>
-                <SidebarMenuBadge
-                  className={cn(
-                    menuTrailingBadgeClass,
-                    'text-muted-foreground sync-security:text-white/75',
-                  )}
-                  title={`${sharedWithMe.length} ${
-                    sharedWithMe.length === 1 ? t('app-sidebar.cartella-condivisa') : t('app-sidebar.cartelle-condivise')
-                  }`}
-                >
-                  {sharedWithMe.length}
-                </SidebarMenuBadge>
-              </SidebarMenuItem>
-
-              {sharedWithMe.map((vault) => {
-                const active =
-                  selection.type === 'vault' && selection.vaultId === vault.id
-                return (
-                  <VaultSidebarMenuItem
-                    key={vault.id}
-                    vault={vault}
-                    active={active}
-                    indented
-                    showGroupBadge={vault.owner_group_id !== null}
-                    onSelect={() =>
-                      handleSelect({ type: 'vault', vaultId: vault.id })
-                    }
-                    onNewCredential={() => {
-                      setOpenMobile(false)
-                      onNewCredential(vault.id)
-                    }}
-                    onImportVault={() => {
-                      setOpenMobile(false)
-                      onImportVault(vault)
-                    }}
-                    onEditVault={() => {
-                      setOpenMobile(false)
-                      onEditVault(vault)
-                    }}
-                    onShareVault={() => {
-                      setOpenMobile(false)
-                      onShareVault(vault)
-                    }}
-                    onOpenAudit={() => {
-                      setOpenMobile(false)
-                      onOpenAudit(vault)
-                    }}
-                    onDeleteVault={() => {
-                      setOpenMobile(false)
-                      onDeleteVault(vault)
-                    }}
-                  />
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <SharedVaultNavigation
+          sharedWithMe={sharedWithMe}
+          selection={selection}
+          handleSelect={handleSelect}
+          setOpenMobile={setOpenMobile}
+          onNewCredential={onNewCredential}
+          onImportVault={onImportVault}
+          onEditVault={onEditVault}
+          onShareVault={onShareVault}
+          onOpenAudit={onOpenAudit}
+          onDeleteVault={onDeleteVault}
+        />
 
         {user.role === 'admin' && (
           <>
             <SidebarSeparator className="my-1" />
 
-            <SidebarGroup className="py-1">
-              <SidebarGroupLabel className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                <span>{t('app-sidebar.pannello-admin')}</span>
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-1">
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      isActive={
-                        selection.type === 'admin' && selection.tab === 'users'
-                      }
-                      onClick={() =>
-                        handleSelect({ type: 'admin', tab: 'users' })
-                      }
-                      className="h-9 rounded-md sync-security:data-[active=true]:bg-[#0e1b33] data-[active=true]:font-semibold sync-security:data-[active=true]:text-[#ff9c00]"
-                    >
-                      <User
-                        className={cn(
-                          'size-4',
-                          selection.type === 'admin' &&
-                            selection.tab === 'users'
-                            ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
-                            : 'text-muted-foreground',
-                        )}
-                      />
-                      <span>{t('app-sidebar.utenti')}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      isActive={
-                        selection.type === 'admin' && selection.tab === 'groups'
-                      }
-                      onClick={() =>
-                        handleSelect({ type: 'admin', tab: 'groups' })
-                      }
-                      className="h-9 rounded-lg sync-security:data-[active=true]:bg-[#ff9c00]/15"
-                    >
-                      <Users
-                        className={cn(
-                          'size-4',
-                          selection.type === 'admin' &&
-                            selection.tab === 'groups'
-                            ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
-                            : 'text-muted-foreground',
-                        )}
-                      />
-                      <span>{t('app-sidebar.gruppi')}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      isActive={
-                        selection.type === 'admin' &&
-                        selection.tab === 'service-accounts'
-                      }
-                      onClick={() =>
-                        handleSelect({
-                          type: 'admin',
-                          tab: 'service-accounts',
-                        })
-                      }
-                      className="h-9 rounded-lg sync-security:data-[active=true]:bg-[#ff9c00]/15"
-                    >
-                      <Bot
-                        className={cn(
-                          'size-4',
-                          selection.type === 'admin' &&
-                            selection.tab === 'service-accounts'
-                            ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
-                            : 'text-muted-foreground',
-                        )}
-                      />
-                      <span>{t('app-sidebar.service-account')}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      isActive={
-                        selection.type === 'admin' && selection.tab === 'audit'
-                      }
-                      onClick={() =>
-                        handleSelect({ type: 'admin', tab: 'audit' })
-                      }
-                      className="h-9 rounded-md sync-security:data-[active=true]:bg-[#0e1b33] data-[active=true]:font-semibold sync-security:data-[active=true]:text-[#ff9c00]"
-                    >
-                      <FileClock
-                        className={cn(
-                          'size-4',
-                          selection.type === 'admin' &&
-                            selection.tab === 'audit'
-                            ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
-                            : 'text-muted-foreground',
-                        )}
-                      />
-                      <span>{t('app-sidebar.audit-di-sistema')}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            <AdminNavigation selection={selection} handleSelect={handleSelect} />
           </>
         )}
         </SidebarContent>
 
-        <SidebarFooter
-          inert={sidebarCollapsed}
-          aria-hidden={sidebarCollapsed || undefined}
-          className={cn(
-            sidebarInnerWidthClass,
-            collapsibleFadeClass,
-            'shrink-0 border-t border-sidebar-border p-2.5',
-          )}
-        >
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                  size="lg"
-                  className="rounded-xl data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                >
-                  <Avatar className="size-8 rounded-full border border-border/60">
-                    <AvatarFallback className="rounded-full bg-muted text-xs font-semibold">
-                      {getInitials(user.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-xs font-semibold">
-                        {user.name}
-                      </span>
-                      {user.role === 'admin' ? (
-                        <Badge
-                          variant="secondary"
-                          className="h-4 shrink-0 border-amber-500/30 bg-amber-500/15 px-1.5 py-0 text-[9px] font-semibold text-amber-300"
-                        >
-                          {t('app-sidebar.admin')}</Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="h-4 shrink-0 px-1.5 py-0 text-[9px] text-muted-foreground"
-                        >
-                          {t('app-sidebar.user')}</Badge>
-                      )}
-                    </div>
-                    <span className="truncate text-[11px] text-muted-foreground">
-                      {user.email}
-                    </span>
-                  </div>
-                  <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" side="top" className="w-56">
-                <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-medium text-foreground">
-                        {user.name}
-                      </span>
-                      {user.role === 'admin' ? (
-                        <Badge
-                          variant="secondary"
-                          className="gap-1 border-amber-500/30 bg-amber-500/15 px-1.5 py-0 text-[10px] font-semibold text-amber-300"
-                        >
-                          <ShieldCheck className="size-3" />
-                          {t('app-sidebar.admin')}</Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 px-1.5 py-0 text-[10px] text-muted-foreground"
-                        >
-                          <User className="size-3" />
-                          {t('app-sidebar.user')}</Badge>
-                      )}
-                    </div>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {user.email}
-                    </span>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => {
-                    setOpenMobile(false)
-                    onOpenSettings('profile')
-                  }}
-                >
-                  <Settings className="size-4" />
-                  {t('app-sidebar.impostazioni-account')}</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={onSignOut}>
-                  <LogOut className="size-4" />
-                  {t('app-sidebar.disconnetti')}</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-        </SidebarMenu>
-        </SidebarFooter>
+        <AccountSidebarFooter
+          sidebarCollapsed={sidebarCollapsed}
+          user={user}
+          setOpenMobile={setOpenMobile}
+          onOpenSettings={onOpenSettings}
+          onSignOut={onSignOut}
+        />
       </div>
       <SidebarRail />
     </Sidebar>
+  )
+}
+
+function AccountSidebarFooter({
+  sidebarCollapsed,
+  user,
+  setOpenMobile,
+  onOpenSettings,
+  onSignOut,
+}: {
+  sidebarCollapsed: boolean
+  user: AppSidebarProps['user']
+  setOpenMobile: (open: boolean) => void
+  onOpenSettings: AppSidebarProps['onOpenSettings']
+  onSignOut: AppSidebarProps['onSignOut']
+}) {
+  return (
+    <SidebarFooter
+      inert={sidebarCollapsed}
+      aria-hidden={sidebarCollapsed || undefined}
+      className={cn(
+        sidebarInnerWidthClass,
+        collapsibleFadeClass,
+        'shrink-0 border-t border-sidebar-border p-2.5',
+      )}
+    >
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton
+              size="lg"
+              className="rounded-xl data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+            >
+              <Avatar className="size-8 rounded-full border border-border/60">
+                <AvatarFallback className="rounded-full bg-muted text-xs font-semibold">
+                  {getInitials(user.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-xs font-semibold">
+                    {user.name}
+                  </span>
+                  {user.role === 'admin' ? (
+                    <Badge
+                      variant="secondary"
+                      className="h-4 shrink-0 border-amber-500/30 bg-amber-500/15 px-1.5 py-0 text-[9px] font-semibold text-amber-300"
+                    >
+                      {t('app-sidebar.admin')}</Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="h-4 shrink-0 px-1.5 py-0 text-[9px] text-muted-foreground"
+                    >
+                      {t('app-sidebar.user')}</Badge>
+                  )}
+                </div>
+                <span className="truncate text-[11px] text-muted-foreground">
+                  {user.email}
+                </span>
+              </div>
+              <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" side="top" className="w-56">
+            <DropdownMenuLabel className="font-normal">
+              <div className="flex flex-col space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium text-foreground">
+                    {user.name}
+                  </span>
+                  {user.role === 'admin' ? (
+                    <Badge
+                      variant="secondary"
+                      className="gap-1 border-amber-500/30 bg-amber-500/15 px-1.5 py-0 text-[10px] font-semibold text-amber-300"
+                    >
+                      <ShieldCheck className="size-3" />
+                      {t('app-sidebar.admin')}</Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="gap-1 px-1.5 py-0 text-[10px] text-muted-foreground"
+                    >
+                      <User className="size-3" />
+                      {t('app-sidebar.user')}</Badge>
+                  )}
+                </div>
+                <span className="truncate text-xs text-muted-foreground">
+                  {user.email}
+                </span>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => {
+                setOpenMobile(false)
+                onOpenSettings('profile')
+              }}
+            >
+              <Settings className="size-4" />
+              {t('app-sidebar.impostazioni-account')}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={onSignOut}>
+              <LogOut className="size-4" />
+              {t('app-sidebar.disconnetti')}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
+    </SidebarFooter>
+  )
+}
+
+function AdminNavigation({
+  selection,
+  handleSelect,
+}: {
+  selection: AppSidebarProps['selection']
+  handleSelect: (next: VaultSelection) => void
+}) {
+  return (
+    <SidebarGroup className="py-1">
+      <SidebarGroupLabel className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+        <span>{t('app-sidebar.pannello-admin')}</span>
+      </SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu className="gap-1">
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={
+                selection.type === 'admin' && selection.tab === 'users'
+              }
+              onClick={() =>
+                handleSelect({ type: 'admin', tab: 'users' })
+              }
+              className="h-9 rounded-md sync-security:data-[active=true]:bg-[#0e1b33] data-[active=true]:font-semibold sync-security:data-[active=true]:text-[#ff9c00]"
+            >
+              <User
+                className={cn(
+                  'size-4',
+                  selection.type === 'admin' &&
+                    selection.tab === 'users'
+                    ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
+                    : 'text-muted-foreground',
+                )}
+              />
+              <span>{t('app-sidebar.utenti')}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={
+                selection.type === 'admin' && selection.tab === 'groups'
+              }
+              onClick={() =>
+                handleSelect({ type: 'admin', tab: 'groups' })
+              }
+              className="h-9 rounded-lg sync-security:data-[active=true]:bg-[#ff9c00]/15"
+            >
+              <Users
+                className={cn(
+                  'size-4',
+                  selection.type === 'admin' &&
+                    selection.tab === 'groups'
+                    ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
+                    : 'text-muted-foreground',
+                )}
+              />
+              <span>{t('app-sidebar.gruppi')}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={
+                selection.type === 'admin' &&
+                selection.tab === 'service-accounts'
+              }
+              onClick={() =>
+                handleSelect({
+                  type: 'admin',
+                  tab: 'service-accounts',
+                })
+              }
+              className="h-9 rounded-lg sync-security:data-[active=true]:bg-[#ff9c00]/15"
+            >
+              <Bot
+                className={cn(
+                  'size-4',
+                  selection.type === 'admin' &&
+                    selection.tab === 'service-accounts'
+                    ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
+                    : 'text-muted-foreground',
+                )}
+              />
+              <span>{t('app-sidebar.service-account')}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={
+                selection.type === 'admin' && selection.tab === 'audit'
+              }
+              onClick={() =>
+                handleSelect({ type: 'admin', tab: 'audit' })
+              }
+              className="h-9 rounded-md sync-security:data-[active=true]:bg-[#0e1b33] data-[active=true]:font-semibold sync-security:data-[active=true]:text-[#ff9c00]"
+            >
+              <FileClock
+                className={cn(
+                  'size-4',
+                  selection.type === 'admin' &&
+                    selection.tab === 'audit'
+                    ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
+                    : 'text-muted-foreground',
+                )}
+              />
+              <span>{t('app-sidebar.audit-di-sistema')}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+function CredentialNavigation({
+  selection,
+  handleSelect,
+  totalCredentialsCount,
+  favoritesCount,
+}: {
+  selection: AppSidebarProps['selection']
+  handleSelect: (next: VaultSelection) => void
+  totalCredentialsCount: AppSidebarProps['totalCredentialsCount']
+  favoritesCount: AppSidebarProps['favoritesCount']
+}) {
+  return (
+    <SidebarGroup className="py-1">
+      <SidebarGroupContent>
+        <SidebarMenu className="gap-1">
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={selection.type === 'all'}
+              onClick={() => handleSelect({ type: 'all' })}
+              className="h-9 pr-8 rounded-md sync-security:data-[active=true]:bg-[#0e1b33] data-[active=true]:font-semibold sync-security:data-[active=true]:text-[#ff9c00]"
+            >
+              <Layers
+                className={cn(
+                  'size-4',
+                  selection.type === 'all'
+                    ? 'text-sidebar-accent-foreground sync-security:text-[#ff9c00]'
+                    : 'text-muted-foreground',
+                )}
+              />
+              <span>{t('app-sidebar.tutte-le-credenziali')}</span>
+            </SidebarMenuButton>
+            <SidebarMenuBadge
+              className={cn(menuTrailingBadgeClass, 'text-muted-foreground')}
+            >
+              {totalCredentialsCount}
+            </SidebarMenuBadge>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={selection.type === 'favorites'}
+              onClick={() => handleSelect({ type: 'favorites' })}
+              className="h-9 pr-8 rounded-md sync-security:data-[active=true]:bg-[#0e1b33] data-[active=true]:font-semibold sync-security:data-[active=true]:text-[#ff9c00]"
+            >
+              <Star className="size-4 text-amber-400 sync-security:text-[#ff9c00]" />
+              <span>{t('app-sidebar.preferiti')}</span>
+            </SidebarMenuButton>
+            <SidebarMenuBadge
+              className={cn(menuTrailingBadgeClass, 'text-muted-foreground')}
+            >
+              {favoritesCount}
+            </SidebarMenuBadge>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+function VaultSidebarHeader({
+  toggleSidebar,
+  toggleLabel,
+  sidebarCollapsed,
+  toggleIcon,
+  setOpenMobile,
+  onNewCredential,
+}: {
+  toggleSidebar: () => void
+  toggleLabel: string
+  sidebarCollapsed: boolean
+  toggleIcon: React.ReactNode
+  setOpenMobile: (open: boolean) => void
+  onNewCredential: AppSidebarProps['onNewCredential']
+}) {
+  return (
+    <SidebarHeader
+      className={cn(
+        sidebarInnerWidthClass,
+        'shrink-0 gap-3.5 border-b border-sidebar-border p-3.5 transition-colors duration-200 group-data-[collapsible=strip]:border-transparent sync-security:border-white/20 sync-security:group-data-[collapsible=strip]:border-transparent',
+      )}
+    >
+      {/* mt-1 allinea il centro del toggle (p-3.5 + mt-1 + size-8/2 = 34px)
+          al centro dell'icona del titolo pagina (pt-5 + 28/2 = 34px).
+          Il toggle sta a sinistra del titolo brand: quando la sidebar
+          collassa il titolo sparisce e il toggle resta dov'è, a sinistra
+          nella striscia da 3rem. */}
+      <div className="mt-1 flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="-ml-1.5 shrink-0 text-muted-foreground hover:text-foreground"
+          onClick={toggleSidebar}
+          title={toggleLabel}
+          aria-label={toggleLabel}
+          aria-expanded={!sidebarCollapsed}
+        >
+          {toggleIcon}
+        </Button>
+        <span
+          inert={sidebarCollapsed}
+          aria-hidden={sidebarCollapsed || undefined}
+          className="min-w-0 truncate text-xl leading-none font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=strip]:hidden"
+        >
+          {t('app-sidebar.vesta')}
+        </span>
+        <span
+          inert={sidebarCollapsed}
+          aria-hidden={sidebarCollapsed || undefined}
+          className="shrink-0 self-end pb-0.5 text-[11px] leading-none text-muted-foreground sync-security:text-[#ff9c00]/90 group-data-[collapsible=strip]:hidden"
+        >
+          v{APP_VERSION}
+        </span>
+      </div>
+
+      <div
+        inert={sidebarCollapsed}
+        aria-hidden={sidebarCollapsed || undefined}
+        className={collapsibleFadeClass}
+      >
+        <Button
+          type="button"
+          className="h-9 w-full justify-center gap-2 font-medium shadow-xs"
+          onClick={() => {
+            setOpenMobile(false)
+            onNewCredential()
+          }}
+        >
+          <Plus className="size-4" />
+          {t('app-sidebar.nuova-credenziale')}</Button>
+      </div>
+    </SidebarHeader>
+  )
+}
+
+function SharedVaultNavigation({
+  sharedWithMe,
+  selection,
+  handleSelect,
+  setOpenMobile,
+  onNewCredential,
+  onImportVault,
+  onEditVault,
+  onShareVault,
+  onOpenAudit,
+  onDeleteVault,
+}: {
+  sharedWithMe: Vault[]
+  selection: AppSidebarProps['selection']
+  handleSelect: (next: VaultSelection) => void
+  setOpenMobile: (open: boolean) => void
+  onNewCredential: AppSidebarProps['onNewCredential']
+  onImportVault: AppSidebarProps['onImportVault']
+  onEditVault: AppSidebarProps['onEditVault']
+  onShareVault: AppSidebarProps['onShareVault']
+  onOpenAudit: AppSidebarProps['onOpenAudit']
+  onDeleteVault: AppSidebarProps['onDeleteVault']
+}) {
+  return (
+    <SidebarGroup className="py-1">
+      <SidebarGroupContent>
+        <SidebarMenu className="gap-1">
+          <SidebarMenuItem>
+            <div className="flex h-9 items-center gap-2 px-2 pr-8 text-sm text-muted-foreground sync-security:text-[#ff9c00]">
+              <Share2 className="size-4 shrink-0" />
+              <span className="truncate text-[11px] font-bold tracking-[0.14em] uppercase">
+                {t('app-sidebar.condivise-con-me')}</span>
+            </div>
+            <SidebarMenuBadge
+              className={cn(
+                menuTrailingBadgeClass,
+                'text-muted-foreground sync-security:text-white/75',
+              )}
+              title={`${sharedWithMe.length} ${
+                sharedWithMe.length === 1 ? t('app-sidebar.cartella-condivisa') : t('app-sidebar.cartelle-condivise')
+              }`}
+            >
+              {sharedWithMe.length}
+            </SidebarMenuBadge>
+          </SidebarMenuItem>
+
+          {sharedWithMe.map((vault) => {
+            const active =
+              selection.type === 'vault' && selection.vaultId === vault.id
+            return (
+              <VaultSidebarMenuItem
+                key={vault.id}
+                vault={vault}
+                active={active}
+                indented
+                showGroupBadge={vault.owner_group_id !== null}
+                onSelect={() =>
+                  handleSelect({ type: 'vault', vaultId: vault.id })
+                }
+                onNewCredential={() => {
+                  setOpenMobile(false)
+                  onNewCredential(vault.id)
+                }}
+                onImportVault={() => {
+                  setOpenMobile(false)
+                  onImportVault(vault)
+                }}
+                onEditVault={() => {
+                  setOpenMobile(false)
+                  onEditVault(vault)
+                }}
+                onShareVault={() => {
+                  setOpenMobile(false)
+                  onShareVault(vault)
+                }}
+                onOpenAudit={() => {
+                  setOpenMobile(false)
+                  onOpenAudit(vault)
+                }}
+                onDeleteVault={() => {
+                  setOpenMobile(false)
+                  onDeleteVault(vault)
+                }}
+              />
+            )
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+function PersonalVaultNavigation({
+  setOpenMobile,
+  onNewVault,
+  myVaults,
+  selection,
+  handleSelect,
+  onNewCredential,
+  onImportVault,
+  onEditVault,
+  onShareVault,
+  onOpenAudit,
+  onDeleteVault,
+}: {
+  setOpenMobile: (open: boolean) => void
+  onNewVault: AppSidebarProps['onNewVault']
+  myVaults: Vault[]
+  selection: AppSidebarProps['selection']
+  handleSelect: (next: VaultSelection) => void
+  onNewCredential: AppSidebarProps['onNewCredential']
+  onImportVault: AppSidebarProps['onImportVault']
+  onEditVault: AppSidebarProps['onEditVault']
+  onShareVault: AppSidebarProps['onShareVault']
+  onOpenAudit: AppSidebarProps['onOpenAudit']
+  onDeleteVault: AppSidebarProps['onDeleteVault']
+}) {
+  return (
+    <SidebarGroup className="py-1">
+      <SidebarGroupLabel className="text-xs font-medium text-muted-foreground">
+        {t('app-sidebar.le-mie-cartelle')}</SidebarGroupLabel>
+      <SidebarGroupAction
+        className={groupActionClass}
+        title={t('app-sidebar.nuova-cartella')}
+        onClick={() => {
+          setOpenMobile(false)
+          onNewVault()
+        }}
+      >
+        <FolderPlus className="size-4 text-muted-foreground" />
+        <span className="sr-only">{t('app-sidebar.nuova-cartella')}</span>
+      </SidebarGroupAction>
+      <SidebarGroupContent>
+        <SidebarMenu className="gap-1">
+          {myVaults.map((vault) => {
+            const active =
+              selection.type === 'vault' && selection.vaultId === vault.id
+            return (
+              <VaultSidebarMenuItem
+                key={vault.id}
+                vault={vault}
+                active={active}
+                onSelect={() =>
+                  handleSelect({ type: 'vault', vaultId: vault.id })
+                }
+                onNewCredential={() => {
+                  setOpenMobile(false)
+                  onNewCredential(vault.id)
+                }}
+                onImportVault={() => {
+                  setOpenMobile(false)
+                  onImportVault(vault)
+                }}
+                onEditVault={() => {
+                  setOpenMobile(false)
+                  onEditVault(vault)
+                }}
+                onShareVault={() => {
+                  setOpenMobile(false)
+                  onShareVault(vault)
+                }}
+                onOpenAudit={() => {
+                  setOpenMobile(false)
+                  onOpenAudit(vault)
+                }}
+                onDeleteVault={() => {
+                  setOpenMobile(false)
+                  onDeleteVault(vault)
+                }}
+              />
+            )
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
   )
 }

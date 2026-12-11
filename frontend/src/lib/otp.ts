@@ -26,8 +26,6 @@ export interface TotpResult {
   expiresAtMs: number
 }
 
-const textEncoder = new TextEncoder()
-
 function rotl32(value: number, bits: number): number {
   return ((value << bits) | (value >>> (32 - bits))) >>> 0
 }
@@ -259,7 +257,7 @@ function sha512(data: Uint8Array): Uint8Array {
   let h6 = 0x1f83d9abfb41bd6bn
   let h7 = 0x5be0cd19137e2179n
 
-  const w = new Array<bigint>(80)
+  const w: bigint[] = []
 
   for (let offset = 0; offset < paddedLen; offset += 128) {
     for (let i = 0; i < 16; i++) {
