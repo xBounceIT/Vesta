@@ -59,11 +59,12 @@ async function run(binary, argv, env) {
 }
 
 try {
+  const [frontendPort, initialBackendPort] = await Promise.all([localPort(), localPort()])
+  let backendPort = initialBackendPort
+  while (backendPort === frontendPort) backendPort = await localPort()
+
   const database = await disposableDatabase('vault')
   const authDatabase = await disposableDatabase('auth')
-  const frontendPort = await localPort()
-  let backendPort
-  do { backendPort = await localPort() } while (backendPort === frontendPort)
   const env = { ...process.env }
   for (const name of Object.keys(env)) {
     if (/^(SSO_OIDC_|GOOGLE_CLIENT_|GITHUB_CLIENT_|MICROSOFT_)/.test(name)) delete env[name]
@@ -72,7 +73,8 @@ try {
     NODE_ENV: 'production',
     VESTA_DEV_MODE: 'false',
     VESTA_TRUST_PROXY_HEADERS: 'false',
-    ADMIN_EMAILS: '',
+    // Only this generated fixture is an admin in the disposable database.
+    ADMIN_EMAILS: `admin-${suffix}@fixture.example.test`,
     DATABASE_URL: database,
     AUTH_DATABASE_URL: authDatabase,
     BETTER_AUTH_URL: `http://127.0.0.1:${frontendPort}`,

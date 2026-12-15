@@ -1,6 +1,6 @@
 import '@/lib/env'
 
-export interface SsoProviderDescriptor {
+interface SsoProviderDescriptor {
   id: string
   name: string
   kind: 'oidc' | 'social'
@@ -14,7 +14,7 @@ export interface PublicSsoProvider {
   kind: 'oidc' | 'social'
 }
 
-export function getSsoProvidersStatus(): SsoProviderDescriptor[] {
+function getSsoProvidersStatus(): SsoProviderDescriptor[] {
   const oidcEnabled = Boolean(
     process.env.SSO_OIDC_CLIENT_ID &&
       process.env.SSO_OIDC_CLIENT_SECRET &&
@@ -63,7 +63,7 @@ export function getSsoProvidersStatus(): SsoProviderDescriptor[] {
 }
 
 export function getEnabledSsoProviders(): PublicSsoProvider[] {
-  return getSsoProvidersStatus()
-    .filter((provider) => provider.enabled)
-    .map(({ id, name, kind }) => ({ id, name, kind }))
+  return getSsoProvidersStatus().flatMap(({ id, name, kind, enabled }) =>
+    enabled ? [{ id, name, kind }] : [],
+  )
 }

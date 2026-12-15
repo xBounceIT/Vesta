@@ -1,6 +1,6 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, normalize, resolve } from 'node:path'
+import { extname, isAbsolute, normalize, relative, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import serverEntry from './dist/server/server.js'
 
@@ -79,7 +79,8 @@ function tryServeStatic(req, res, pathname, protocol) {
 
   const normalized = normalize(decodedPath).replace(/^(\.\.[/\\])+/, '')
   const fullPath = resolve(CLIENT_DIR, `.${normalized}`)
-  if (!fullPath.startsWith(CLIENT_DIR)) return false
+  const relativePath = relative(CLIENT_DIR, fullPath)
+  if (relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) return false
   if (!existsSync(fullPath)) return false
 
   const stats = statSync(fullPath)

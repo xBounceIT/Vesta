@@ -18,12 +18,12 @@ import i18n, {
   getFixedTFor,
   getLanguagePreference,
   getRequestLanguage,
-  getSsrI18n,
+  getRenderI18n,
   resolveLanguage,
   t,
 } from '@/lib/i18n'
 
-import { ThemeProvider } from '@/lib/theme'
+import { ThemeProvider } from '@/lib/theme-provider'
 
 import appCss from '@/styles/app.css?url'
 
@@ -121,15 +121,11 @@ export const Route = createRootRoute({
 // mutable global. This is what makes concurrent cold-start requests render
 // each in its own locale.
 function RootDocument() {
-  if (typeof window === 'undefined') {
-    const ssrI18n = getSsrI18n()
-    return (
-      <I18nextProvider i18n={ssrI18n}>
-        <RootHtml />
-      </I18nextProvider>
-    )
-  }
-  return <RootHtml />
+  return (
+    <I18nextProvider i18n={getRenderI18n()}>
+      <RootHtml />
+    </I18nextProvider>
+  )
 }
 
 function RootHtml() {

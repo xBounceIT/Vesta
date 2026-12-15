@@ -33,10 +33,7 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     textarea.value = text
     textarea.setAttribute('readonly', '')
     // Off-screen but still rendered: display:none breaks execCommand in some browsers.
-    textarea.style.position = 'fixed'
-    textarea.style.top = '0'
-    textarea.style.left = '-9999px'
-    textarea.style.opacity = '0'
+    textarea.style.cssText = 'position: fixed; top: 0; left: -9999px; opacity: 0'
     document.body.appendChild(textarea)
     textarea.focus()
     textarea.select()

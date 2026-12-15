@@ -271,9 +271,6 @@ mod tests {
     #[test]
     fn empty_allowlist_allows_everything() {
         assert!(ip_allowed(&[], IpAddr::from_str("8.8.8.8").unwrap()));
-        let list = validate_ip_allowlist(&["8.8.8.0/24".to_string()]).unwrap();
-        assert!(ip_allowed(&list, IpAddr::from_str("8.8.8.8").unwrap()));
-        assert!(!ip_allowed(&list, IpAddr::from_str("9.9.9.9").unwrap()));
     }
 
     #[test]

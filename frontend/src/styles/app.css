@@ -476,3 +476,8 @@
 .vesta-login [data-slot="tabs-trigger"][data-state="inactive"]:hover {
   color: var(--foreground);
 }
+
+body.resizing-credential-pane {
+  cursor: col-resize;
+  user-select: none;
+}
