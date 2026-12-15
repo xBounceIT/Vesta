@@ -53,7 +53,7 @@ export function VaultColorPicker({ value, onChange }: VaultColorPickerProps) {
           className={cn(
             'flex w-full cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors',
             isCustom
-              ? 'border-primary bg-accent font-medium text-accent-foreground'
+              ? 'border-brand-ink bg-accent font-medium text-accent-foreground'
               : 'hover:bg-muted',
           )}
         >

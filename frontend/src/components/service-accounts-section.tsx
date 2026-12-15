@@ -451,7 +451,7 @@ function ServiceAccountCard({
       <div className="space-y-2 rounded-xl border border-border/60 bg-background/40 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1.5 font-semibold tracking-wider uppercase">
-            <FolderLock className="size-3.5 text-primary sync-security:text-[#ff9c00]" />
+            <FolderLock className="size-3.5 text-brand-ink sync-security:text-[#ff9c00]" />
             {t('service-accounts-section.accessi-autorizzati')}</span>
           <div className="flex flex-wrap items-center gap-3">
             <span className="flex items-center gap-1">
@@ -500,7 +500,7 @@ function ServiceAccountCard({
               <Badge
                 key={`cred-${c.id}`}
                 variant="outline"
-                className="gap-1.5 rounded-lg border-border bg-secondary/70 px-2 py-0.5 text-[11px] font-medium text-foreground sync-security:border-[#ff9c00]/30 sync-security:bg-[#ff9c00]/10"
+                className="gap-1.5 rounded-lg border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground sync-security:text-foreground sync-security:border-[#ff9c00]/30 sync-security:bg-[#ff9c00]/10"
               >
                 <KeyRound className="size-3 text-muted-foreground sync-security:text-[#ff9c00]" />
                 <span>{c.title}</span>
@@ -552,7 +552,7 @@ function CreateAccountKeyDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <KeyRound className="size-4.5 text-primary sync-security:text-[#ff9c00]" />
+            <KeyRound className="size-4.5 text-brand-ink sync-security:text-[#ff9c00]" />
             {t('service-accounts-section.nuova-chiave-api')}</DialogTitle>
           <DialogDescription>
             {t('service-accounts-section.genera-una-nuova-chiave-api')}<code>ve_sa_...</code>{t('service-accounts-section.per')}{' '}
@@ -911,7 +911,7 @@ function ServiceAccountToolbar({
                 className={cn(
                   'inline-flex h-8 items-center rounded-md px-3 text-xs font-medium transition-colors',
                   active
-                    ? 'bg-foreground text-background shadow-xs sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
+                    ? 'bg-accent text-accent-foreground shadow-xs sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >

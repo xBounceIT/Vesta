@@ -691,7 +691,7 @@ function TotpEditor({
     <div className="space-y-2 sm:col-span-2">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor="cred-field-totp" className="flex items-center gap-1.5">
-          <ShieldCheck className="size-3.5 text-primary sync-security:text-[#ff9c00]" />
+          <ShieldCheck className="size-3.5 text-brand-ink sync-security:text-[#ff9c00]" />
           <span>{t('credential-dialog.codice-otp-2fa-totp')}</span>
         </Label>
 

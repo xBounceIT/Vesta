@@ -222,7 +222,7 @@ export function ShareVaultDialog({
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Users className="size-5 text-primary" />
+            <Users className="size-5 text-brand-ink" />
             {t('share-vault-dialog.condivisione-cartella')}{vault.name}"
           </DialogTitle>
           <DialogDescription>

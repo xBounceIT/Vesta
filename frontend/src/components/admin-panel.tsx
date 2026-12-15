@@ -500,7 +500,7 @@ function HeaderFilterTrigger({
       >
         {children}
         {active && (
-          <span className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-primary sync-security:bg-[#ff9c00]" />
+          <span className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-brand-ink sync-security:bg-[#ff9c00]" />
         )}
       </Button>
     </PopoverTrigger>
@@ -541,7 +541,7 @@ function ActorColumnFilter({
               className={cn(
                 'flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
                 value.role === pill.value
-                  ? 'bg-foreground text-background sync-security:bg-[#ff9c00] sync-security:font-bold sync-security:text-[#1a2c4b]'
+                  ? 'bg-accent text-accent-foreground sync-security:bg-[#ff9c00] sync-security:font-bold sync-security:text-[#1a2c4b]'
                   : 'text-muted-foreground hover:text-foreground sync-security:hover:text-[#ff9c00]',
               )}
             >
@@ -1184,7 +1184,7 @@ function AdminUsers({
                   className={cn(
                     'inline-flex h-8 items-center px-3 text-xs font-medium transition-colors rounded-md',
                     active
-                      ? 'bg-foreground text-background shadow-xs sync-security:bg-[#ff9c00] font-bold sync-security:text-[#1a2c4b]'
+                      ? 'bg-accent text-accent-foreground shadow-xs sync-security:bg-[#ff9c00] font-bold sync-security:text-[#1a2c4b]'
                       : 'text-muted-foreground hover:text-foreground sync-security:hover:text-[#ff9c00]',
                   )}
                 >
@@ -1252,7 +1252,7 @@ function AdminUsers({
                   className={cn(
                     'flex flex-col justify-between gap-4 border px-4 py-3.5 transition-colors rounded-lg sm:flex-row sm:items-center',
                     isSelf
-                      ? 'border-primary/40 bg-accent/50 sync-security:border-[#ff9c00]/70 sync-security:bg-[#132442]'
+                      ? 'border-brand-ink/40 bg-accent/50 sync-security:border-[#ff9c00]/70 sync-security:bg-[#132442]'
                       : 'border-border/70 bg-card/45 hover:border-border hover:bg-card/75 sync-security:border-white/15 sync-security:bg-[#0e1b33] sync-security:hover:border-[#ff9c00]/50 sync-security:hover:bg-[#132442]',
                   )}
                 >

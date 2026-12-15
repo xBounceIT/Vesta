@@ -230,7 +230,7 @@ function VaultScopeSelector({
                 className={cn(
                   'flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors',
                   selected
-                    ? 'border-primary bg-primary/10 font-medium text-foreground'
+                    ? 'border-brand-ink bg-brand-ink/10 font-medium text-foreground'
                     : 'text-muted-foreground hover:bg-muted',
                 )}
               >
@@ -240,7 +240,7 @@ function VaultScopeSelector({
                   style={palette.style}
                 />
                 <span>{v.name}</span>
-                {selected && <Check className="size-3 text-primary" />}
+                {selected && <Check className="size-3 text-brand-ink" />}
               </button>
             )
           })}
@@ -447,7 +447,7 @@ export function UserSettingsDialog({
         <DialogContent className="flex h-[760px] max-h-[90vh] w-[calc(100%-2rem)] max-w-5xl flex-col overflow-hidden sm:max-w-5xl">
           <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center gap-2">
-              <Settings2 className="size-5 text-primary" />
+              <Settings2 className="size-5 text-brand-ink" />
               {t('user-settings-dialog.impostazioni-utente-api-key-server-mcp')}</DialogTitle>
             <DialogDescription>
               {t('user-settings-dialog.gestisci-il-tuo-profilo-la-sicurezza-dell-accoun')}</DialogDescription>
@@ -1028,7 +1028,7 @@ function ProfileSettings({
     <TabsContent value="profile" className="mt-0 min-w-0 space-y-5">
       <div className="flex flex-col gap-4 rounded-xl border bg-muted/25 p-4 sm:flex-row sm:items-center">
         <Avatar className="size-14 border border-border/80">
-          <AvatarFallback className="bg-primary/10 text-base font-semibold text-primary">
+          <AvatarFallback className="bg-brand-ink/10 text-base font-semibold text-brand-ink">
             {getInitials(displayName || user.name)}
           </AvatarFallback>
         </Avatar>
@@ -1114,7 +1114,7 @@ function SecuritySettings({
       <form onSubmit={security.handleChangePassword} className="space-y-4">
         <div>
           <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <Lock className="size-4 text-primary" />
+            <Lock className="size-4 text-brand-ink" />
             {t('user-settings-dialog.cambio-password')}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {t('user-settings-dialog.aggiorna-la-password-del-tuo-account-locale-vesta')}</p>
@@ -1231,7 +1231,7 @@ function SecuritySettings({
         <div className="flex items-center justify-between">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <Laptop className="size-4 text-primary" />
+              <Laptop className="size-4 text-brand-ink" />
               {t('user-settings-dialog.sessioni-attive')}</h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {t('user-settings-dialog.dispositivi-e-browser-attualmente-collegati-al-t')}</p>
@@ -1380,7 +1380,7 @@ function ApiKeySettings({
         className="space-y-3.5 rounded-xl border bg-muted/20 p-3.5"
       >
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <Plus className="size-4 text-primary" />
+          <Plus className="size-4 text-brand-ink" />
           {t('user-settings-dialog.genera-nuova-api-key')}</div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1492,7 +1492,7 @@ function ApiKeySettings({
       <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold">
-            <Terminal className="size-3.5 text-primary" />
+            <Terminal className="size-3.5 text-brand-ink" />
             {t('user-settings-dialog.esempio-utilizzo-api-rest')}</span>
           <Button
             type="button"
@@ -1604,7 +1604,7 @@ function McpKeySettings({
         className="space-y-3.5 rounded-xl border bg-muted/20 p-3.5"
       >
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <Plus className="size-4 text-primary" />
+          <Plus className="size-4 text-brand-ink" />
           {t('user-settings-dialog.genera-nuova-chiave-mcp')}</div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1716,7 +1716,7 @@ function McpKeySettings({
       <div className="space-y-3 rounded-xl border bg-muted/30 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold">
-            <Terminal className="size-3.5 text-primary" />
+            <Terminal className="size-3.5 text-brand-ink" />
             {t('user-settings-dialog.configurazione-client-mcp-streamable-http')}</span>
           <Button
             type="button"
@@ -1930,7 +1930,7 @@ function PreferenceSettings({
               className={cn(
                 'flex cursor-pointer items-center gap-2.5 rounded-md border p-3 text-left text-sm transition-colors',
                 prefs.theme === 'dark'
-                  ? 'border-primary bg-primary/10 font-medium text-foreground'
+                  ? 'border-brand-ink bg-brand-ink/10 font-medium text-foreground'
                   : 'hover:bg-muted/50 text-muted-foreground',
               )}
             >
@@ -1949,7 +1949,7 @@ function PreferenceSettings({
               className={cn(
                 'flex cursor-pointer items-center gap-2.5 rounded-md border p-3 text-left text-sm transition-colors',
                 prefs.theme === 'light'
-                  ? 'border-primary bg-primary/10 font-medium text-foreground'
+                  ? 'border-brand-ink bg-brand-ink/10 font-medium text-foreground'
                   : 'hover:bg-muted/50 text-muted-foreground',
               )}
             >
@@ -1968,7 +1968,7 @@ function PreferenceSettings({
               className={cn(
                 'flex cursor-pointer items-center gap-2.5 border p-3 text-left text-sm transition-colors rounded-md',
                 prefs.theme === 'sync-security'
-                  ? 'border-primary bg-primary/10 font-medium text-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00]/15'
+                  ? 'border-brand-ink bg-brand-ink/10 font-medium text-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00]/15'
                   : 'hover:bg-muted/50 text-muted-foreground',
               )}
             >

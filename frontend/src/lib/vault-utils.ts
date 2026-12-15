@@ -99,7 +99,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
   return {
     score: 4,
     label: t('vault-utils.strength-excellent'),
-    colorClass: 'bg-primary',
+    colorClass: 'bg-brand-ink',
     percent: 100,
   }
 }

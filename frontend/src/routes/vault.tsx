@@ -1256,16 +1256,16 @@ function ResizableCredentialPane({ resize, mobileDetailOpen, children }: {
           className={cn(
             'h-full w-0.5 transition-colors',
             resize.isResizingDetail
-              ? 'bg-primary sync-security:bg-[#ff9c00]'
-              : 'bg-transparent group-hover/resize:bg-primary/60 group-focus-visible/resize:bg-primary sync-security:group-hover/resize:bg-[#ff9c00]/70 sync-security:group-focus-visible/resize:bg-[#ff9c00]',
+              ? 'bg-brand-ink sync-security:bg-[#ff9c00]'
+              : 'bg-transparent group-hover/resize:bg-brand-ink/60 group-focus-visible/resize:bg-brand-ink sync-security:group-hover/resize:bg-[#ff9c00]/70 sync-security:group-focus-visible/resize:bg-[#ff9c00]',
           )}
         />
         <div
           className={cn(
             'pointer-events-none absolute top-1/2 h-8 w-1 -translate-y-1/2 rounded-full transition-colors',
             resize.isResizingDetail
-              ? 'bg-primary sync-security:bg-[#ff9c00]'
-              : 'bg-border/80 group-hover/resize:bg-primary group-focus-visible/resize:bg-primary sync-security:bg-white/25 sync-security:group-hover/resize:bg-[#ff9c00] sync-security:group-focus-visible/resize:bg-[#ff9c00]',
+              ? 'bg-brand-ink sync-security:bg-[#ff9c00]'
+              : 'bg-border/80 group-hover/resize:bg-brand-ink group-focus-visible/resize:bg-brand-ink sync-security:bg-white/25 sync-security:group-hover/resize:bg-[#ff9c00] sync-security:group-focus-visible/resize:bg-[#ff9c00]',
           )}
         />
       </div>

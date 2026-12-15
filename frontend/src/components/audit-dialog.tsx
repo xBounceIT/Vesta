@@ -28,7 +28,7 @@ export function AuditDialog({ open, onOpenChange, vault }: AuditDialogProps) {
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <History className="size-5 text-primary" />
+            <History className="size-5 text-brand-ink" />
             {t('audit-dialog.registro-attivita')} {vault.name}
           </DialogTitle>
           <DialogDescription>

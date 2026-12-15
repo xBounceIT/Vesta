@@ -157,7 +157,7 @@ function ImportWizard({
     <>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <Upload className="size-5 text-primary sync-security:text-[#ff9c00]" />
+          <Upload className="size-5 text-brand-ink sync-security:text-[#ff9c00]" />
           {t('import-vault-dialog.importa-credenziali-nella-cartella')}</DialogTitle>
         <DialogDescription>
           {step === 'select' &&
@@ -383,7 +383,7 @@ function ImportProviders({
                   className={cn(
                     'group flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-all',
                     active
-                      ? 'border-primary bg-accent/65 ring-1 ring-primary/30 shadow-xs sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00]/12 sync-security:ring-[#ff9c00]/40'
+                      ? 'border-brand-ink bg-accent/65 ring-1 ring-brand-ink/30 shadow-xs sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00]/12 sync-security:ring-[#ff9c00]/40'
                       : 'border-border/70 bg-card/45 hover:border-border hover:bg-card/90',
                   )}
                 >
@@ -412,7 +412,7 @@ function ImportProviders({
                         className={cn(
                           'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border',
                           active
-                            ? 'border-primary bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]'
+                            ? 'border-brand-ink bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]'
                             : 'border-muted-foreground/35',
                         )}
                       >
@@ -501,13 +501,13 @@ function ImportFilePicker({
         className={cn(
           'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-5 text-center transition-colors',
           isDragging
-            ? 'border-primary bg-accent/60 sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00]/10'
-            : 'border-border/80 bg-card/30 hover:border-primary/60 hover:bg-card/60 sync-security:border-white/25 sync-security:hover:border-[#ff9c00]',
+            ? 'border-brand-ink bg-accent/60 sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00]/10'
+            : 'border-border/80 bg-card/30 hover:border-brand-ink/60 hover:bg-card/60 sync-security:border-white/25 sync-security:hover:border-[#ff9c00]',
         )}
       >
         {previewLoading ? (
           <>
-            <Loader2 className="size-7 animate-spin text-primary sync-security:text-[#ff9c00]" />
+            <Loader2 className="size-7 animate-spin text-brand-ink sync-security:text-[#ff9c00]" />
             <p className="mt-2.5 text-sm font-medium text-foreground">
               {t('import-vault-dialog.analisi-di')} {fileName || 'file'} {t('import-vault-dialog.in-corso')}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -626,7 +626,7 @@ function ImportPreviewOptions({
               className={cn(
                 'inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors',
                 folderFilter === null
-                  ? 'border-primary bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]'
+                  ? 'border-brand-ink bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]'
                   : 'border-border/70 bg-background/60 text-muted-foreground hover:text-foreground',
               )}
             >
@@ -645,7 +645,7 @@ function ImportPreviewOptions({
                 className={cn(
                   'inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors',
                   folderFilter === NO_FOLDER_FILTER
-                    ? 'border-primary bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]'
+                    ? 'border-brand-ink bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]'
                     : 'border-border/70 bg-background/60 text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -666,7 +666,7 @@ function ImportPreviewOptions({
                 className={cn(
                   'inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors',
                   folderFilter === fname
-                    ? 'border-primary bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]'
+                    ? 'border-brand-ink bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]'
                     : 'border-border/70 bg-background/60 text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -756,7 +756,7 @@ function ImportPreviewList({
                       !selectable
                         ? 'border-border/60 bg-muted/50'
                         : checked
-                          ? 'border-primary bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
+                          ? 'border-brand-ink bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
                           : 'border-muted-foreground/40 bg-background',
                     )}
                   >
@@ -1676,7 +1676,7 @@ function ImportPreview({
             className={cn(
               'flex size-3.5 items-center justify-center rounded border',
               selection.allVisibleSelected
-                ? 'border-primary bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
+                ? 'border-brand-ink bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
                 : 'border-muted-foreground/50',
             )}
           >

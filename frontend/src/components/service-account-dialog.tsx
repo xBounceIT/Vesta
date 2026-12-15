@@ -173,7 +173,7 @@ function ServiceAccountForm({
     <>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <Bot className="size-5 text-primary sync-security:text-[#ff9c00]" />
+          <Bot className="size-5 text-brand-ink sync-security:text-[#ff9c00]" />
           {isEditing
             ? t('service-account-dialog.modifica-service-account-v0', { v0: editingAccount?.name })
             : t('service-account-dialog.nuovo-service-account')}
@@ -255,7 +255,7 @@ function ServiceAccountForm({
               htmlFor="sa-ip-allowlist"
               className="flex items-center gap-1.5 text-xs"
             >
-              <Globe className="size-3.5 text-primary sync-security:text-[#ff9c00]" />
+              <Globe className="size-3.5 text-brand-ink sync-security:text-[#ff9c00]" />
               Allowlist IP (opzionale)
             </Label>
             <Textarea
@@ -391,7 +391,7 @@ function ServiceAccountVaultPicker({
                 className={cn(
                   'flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors',
                   checked
-                    ? 'border-primary/50 bg-primary/10 sync-security:border-[#ff9c00]/50 sync-security:bg-[#ff9c00]/10'
+                    ? 'border-brand-ink/50 bg-brand-ink/10 sync-security:border-[#ff9c00]/50 sync-security:bg-[#ff9c00]/10'
                     : 'border-transparent bg-card/60 hover:border-border/70 hover:bg-card',
                 )}
               >
@@ -400,7 +400,7 @@ function ServiceAccountVaultPicker({
                     className={cn(
                       'flex size-4 shrink-0 items-center justify-center rounded border transition-colors',
                       checked
-                        ? 'border-primary bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
+                        ? 'border-brand-ink bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
                         : 'border-muted-foreground/40 bg-background',
                     )}
                   >
@@ -544,7 +544,7 @@ function ServiceAccountCredentialPicker({
                 className={cn(
                   'flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors',
                   checked
-                    ? 'border-primary/50 bg-primary/10 sync-security:border-[#ff9c00]/50 sync-security:bg-[#ff9c00]/10'
+                    ? 'border-brand-ink/50 bg-brand-ink/10 sync-security:border-[#ff9c00]/50 sync-security:bg-[#ff9c00]/10'
                     : 'border-transparent bg-card/60 hover:border-border/70 hover:bg-card',
                 )}
               >
@@ -553,7 +553,7 @@ function ServiceAccountCredentialPicker({
                     className={cn(
                       'flex size-4 shrink-0 items-center justify-center rounded border transition-colors',
                       checked
-                        ? 'border-primary bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
+                        ? 'border-brand-ink bg-primary text-primary-foreground sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] sync-security:text-[#000c20]'
                         : 'border-muted-foreground/40 bg-background',
                     )}
                   >
@@ -627,7 +627,7 @@ function InitialKeyOptions({
         <label htmlFor="sa-initial-key" className="flex cursor-pointer items-center justify-between gap-2 text-xs">
           <div>
             <span className="flex items-center gap-1.5 font-semibold text-foreground">
-              <KeyRound className="size-3.5 text-primary sync-security:text-[#ff9c00]" />
+              <KeyRound className="size-3.5 text-brand-ink sync-security:text-[#ff9c00]" />
               {t('service-account-dialog.genera-subito-la-chiave-api-iniziale')}</span>
             <p className="mt-0.5 text-muted-foreground">
               {t('service-account-dialog.potrai-comunque-generare-ruotare-o-revocare-altr')}</p>
@@ -782,7 +782,7 @@ function ServiceAccountScopePicker({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <Label className="flex items-center gap-1.5 text-sm font-semibold">
-            <Shield className="size-4 text-primary sync-security:text-[#ff9c00]" />
+            <Shield className="size-4 text-brand-ink sync-security:text-[#ff9c00]" />
             {t('service-account-dialog.ambito-di-accesso-cartelle-e-credenziali')}</Label>
           <p className="text-xs text-muted-foreground">
             {t('service-account-dialog.seleziona-intere-cartelle-e-o-singole-credenzial')}</p>

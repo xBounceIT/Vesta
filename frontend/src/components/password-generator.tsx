@@ -45,7 +45,7 @@ export function PasswordGenerator({
     <div className="space-y-3.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-sm font-semibold">
-          <Sparkles className="size-4 text-primary" />
+          <Sparkles className="size-4 text-brand-ink" />
           {t('password-generator.generatore-password')}</div>
         <Button
           type="button"

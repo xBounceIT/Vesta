@@ -19,6 +19,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-brand-ink: var(--brand-ink);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -55,77 +56,82 @@
   --font-sans: var(--font-google-sans-flex);
   --font-serif: var(--font-google-sans-flex);
   --font-mono: var(--font-google-sans-flex);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
+  --background: #e8e0d5;
+  --foreground: #241e1a;
+  --card: #fffdf8;
+  --card-foreground: #241e1a;
+  --popover: #fffdf8;
+  --popover-foreground: #241e1a;
+  --primary: #3a312b;
+  --brand-ink: #594a40;
+  --primary-outline: #3a312b;
+  --primary-foreground: #fffaf4;
+  --secondary: #f1ebe3;
+  --secondary-foreground: #3a312b;
+  --muted: #eee7dd;
+  --muted-foreground: #5b4e44;
+  --accent: #e5dace;
+  --accent-foreground: #3a312b;
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  --border: #b7a99c;
+  --input: #817163;
+  --ring: #594a40;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.21 0.006 285.885);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  --sidebar: #e1d8cd;
+  --sidebar-foreground: #241e1a;
+  --sidebar-primary: #3a312b;
+  --sidebar-primary-foreground: #fffaf4;
+  --sidebar-accent: #cec1b4;
+  --sidebar-accent-foreground: #3a312b;
+  --sidebar-border: #b7a99c;
+  --sidebar-ring: #594a40;
   color-scheme: light;
 }
 
 .dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.92 0.004 286.32);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: #151210;
+  --foreground: #f4ede4;
+  --card: #2b2623;
+  --card-foreground: #f4ede4;
+  --popover: #342d28;
+  --popover-foreground: #f4ede4;
+  --primary: #b1a091;
+  --brand-ink: #c3b1a1;
+  --primary-outline: #b1a091;
+  --primary-foreground: #211b18;
+  --secondary: #3a312b;
+  --secondary-foreground: #f4ede4;
+  --muted: #352e29;
+  --muted-foreground: #ccbeb0;
+  --accent: #4b4037;
+  --accent-foreground: #f1e2d5;
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
+  --border: #75665b;
+  --input: #a19386;
+  --ring: #c3b1a1;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+  --sidebar: #211b18;
+  --sidebar-foreground: #f4ede4;
+  --sidebar-primary: #b1a091;
+  --sidebar-primary-foreground: #211b18;
+  --sidebar-accent: #443a33;
+  --sidebar-accent-foreground: #f1e2d5;
+  --sidebar-border: #75665b;
+  --sidebar-ring: #c3b1a1;
   color-scheme: dark;
 }
 
+/* Opt-in company theme stays distinct from the Vesta defaults. */
 .sync-security {
   --background: #000c20;
   --foreground: #ffffff;
@@ -134,6 +140,7 @@
   --popover: #0e1b33;
   --popover-foreground: #ffffff;
   --primary: #ff9c00;
+  --brand-ink: #ff9c00;
   --primary-foreground: #1a2c4b;
   --secondary: #1a2c4b;
   --secondary-foreground: #ffffff;
@@ -266,6 +273,18 @@
   font-weight: 700;
 }
 
+/* The dark walnut and light stone actions contrast with their surrounding surfaces. */
+:root:not(.sync-security) [data-slot="button"][data-variant="default"] {
+  border: 1px solid var(--primary-outline);
+}
+
+:root:not(.sync-security) [data-slot="tabs-list"][data-variant="default"]
+  [data-slot="tabs-trigger"][data-state="active"] {
+  background-color: var(--accent);
+  border-color: var(--brand-ink);
+  color: var(--accent-foreground);
+}
+
 .sync-security [data-slot="button"][data-variant="default"] {
   border: 1px solid #ff9c00;
   background-color: #ff9c00;
@@ -317,6 +336,11 @@
 .sync-security [data-slot="select-content"] {
   background-color: #0e1b33;
   border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* A higher-contrast control border must not also brighten the input fill. */
+.dark:not(.sync-security) [data-slot="input"] {
+  background-color: var(--secondary);
 }
 
 .sync-security [data-slot="input"],
@@ -388,6 +412,69 @@
   .vault-swatch:hover {
     transform: scale(1.12);
   }
+}
+
+@layer components {
+  .vesta-login {
+    /* Match the sampled shadow beneath the portrait crop. */
+    --login-backdrop: #1b1714;
+    display: grid;
+    isolation: isolate;
+    min-height: 100svh;
+    position: relative;
+    justify-items: center;
+    align-content: start;
+    padding: clamp(9rem, 34svh, 18rem) 1rem 2rem;
+    background: var(--login-backdrop);
+  }
+
+  .vesta-login::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: min(58svh, 31rem);
+    pointer-events: none;
+    background:
+      linear-gradient(to bottom, transparent 48%, var(--login-backdrop) 100%),
+      url("../assets/vesta-login.webp") 18% top / cover no-repeat;
+  }
+
+  .vesta-login-card {
+    box-shadow: 0 24px 64px rgb(0 0 0 / 32%);
+  }
+
+  @media (min-width: 56rem) {
+    .vesta-login {
+      grid-template-columns: minmax(0, 1.15fr) minmax(23rem, 0.85fr);
+      align-items: center;
+      align-content: stretch;
+      padding: clamp(1.5rem, 5vw, 5rem);
+    }
+
+    .vesta-login::before {
+      inset: 0;
+      height: auto;
+      background: url("../assets/vesta-login.webp") left 32% / cover no-repeat;
+    }
+
+    .vesta-login-panel {
+      grid-column: 2;
+    }
+  }
+}
+
+.vesta-login :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.vesta-login [data-slot="tabs-trigger"][data-state="inactive"] {
+  color: var(--muted-foreground);
+}
+
+.vesta-login [data-slot="tabs-trigger"][data-state="inactive"]:hover {
+  color: var(--foreground);
 }
 
 body.resizing-credential-pane {

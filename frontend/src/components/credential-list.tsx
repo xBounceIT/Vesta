@@ -105,7 +105,7 @@ function filterPillClassName(active: boolean): string {
   return cn(
     'inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs transition-colors rounded-md',
     active
-      ? 'bg-foreground text-background shadow-xs border sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] font-bold sync-security:text-[#1a2c4b]'
+      ? 'bg-accent text-accent-foreground shadow-xs border sync-security:border-[#ff9c00] sync-security:bg-[#ff9c00] font-bold sync-security:text-[#1a2c4b]'
       : 'border border-border/70 bg-card/40 font-medium text-muted-foreground hover:bg-card hover:text-foreground sync-security:border-white/20 sync-security:bg-[#0e1b33] sync-security:text-white/80 sync-security:hover:border-[#ff9c00] sync-security:hover:text-[#ff9c00]',
   )
 }
@@ -298,8 +298,8 @@ const CredentialGridCard = memo(function CredentialGridCard({
       className={cn(
         'group relative flex h-[148px] min-w-0 cursor-pointer flex-col justify-between gap-2.5 overflow-hidden border p-4 text-left transition-colors rounded-lg',
         isSelected
-          ? 'border-primary/60 bg-accent/70 ring-ring/30 sync-security:border-[#ff9c00] sync-security:bg-[#132442] ring-0 shadow-none'
-          : 'border-border/70 bg-card/45 hover:border-border hover:bg-card/80 sync-security:border-white/12 sync-security:bg-[#0e1b33] sync-security:hover:border-[#ff9c00]/60 sync-security:hover:bg-[#132442]',
+          ? 'border-brand-ink/60 bg-accent/70 ring-ring/30 sync-security:border-[#ff9c00] sync-security:bg-[#132442] ring-0 shadow-none'
+          : 'border-border bg-card hover:border-brand-ink/70 sync-security:border-white/12 sync-security:bg-[#0e1b33] sync-security:hover:border-[#ff9c00]/60 sync-security:hover:bg-[#132442]',
       )}
     >
       <div className="flex min-w-0 items-start justify-between gap-3">
@@ -420,8 +420,8 @@ const CredentialListRow = memo(function CredentialListRow({
       className={cn(
         'group relative flex h-[68px] min-w-0 cursor-pointer items-center gap-4 overflow-hidden border px-4 py-3 text-left transition-colors rounded-lg',
         isSelected
-          ? 'border-primary/60 bg-accent/70 ring-ring/30 sync-security:border-[#ff9c00] sync-security:bg-[#132442] ring-0 shadow-none'
-          : 'border-border/70 bg-card/45 hover:border-border hover:bg-card/80 sync-security:border-white/12 sync-security:bg-[#0e1b33] sync-security:hover:border-[#ff9c00]/60 sync-security:hover:bg-[#132442]',
+          ? 'border-brand-ink/60 bg-accent/70 ring-ring/30 sync-security:border-[#ff9c00] sync-security:bg-[#132442] ring-0 shadow-none'
+          : 'border-border bg-card hover:border-brand-ink/70 sync-security:border-white/12 sync-security:bg-[#0e1b33] sync-security:hover:border-[#ff9c00]/60 sync-security:hover:bg-[#132442]',
       )}
     >
       <CredentialBrandIcon
@@ -849,7 +849,7 @@ function VaultStatistics({
 }) {
   return (
     <div className="grid grid-cols-2 gap-3 @[760px]:grid-cols-4">
-      <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+      <div className="flex items-center gap-3.5 border border-border bg-card px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
         <div className="flex size-10 shrink-0 items-center justify-center bg-muted text-foreground rounded-full sync-security:bg-[#ff9c00] sync-security:text-[#1a2c4b]">
           <KeyRound className="size-4.5" />
         </div>
@@ -862,8 +862,8 @@ function VaultStatistics({
         </div>
       </div>
 
-      <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
-        <div className="flex size-10 shrink-0 items-center justify-center bg-amber-500/15 text-amber-400 rounded-full sync-security:bg-[#ff9c00]/20 sync-security:text-[#ff9c00]">
+      <div className="flex items-center gap-3.5 border border-border bg-card px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+        <div className="flex size-10 shrink-0 items-center justify-center bg-amber-500/15 text-amber-800 dark:text-amber-400 rounded-full sync-security:bg-[#ff9c00]/20 sync-security:text-[#ff9c00]">
           <Star className="size-4.5" />
         </div>
         <div className="min-w-0">
@@ -875,8 +875,8 @@ function VaultStatistics({
         </div>
       </div>
 
-      <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
-        <div className="flex size-10 shrink-0 items-center justify-center bg-sky-500/15 text-sky-400 rounded-full">
+      <div className="flex items-center gap-3.5 border border-border bg-card px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+        <div className="flex size-10 shrink-0 items-center justify-center bg-sky-500/15 text-sky-800 dark:text-sky-400 rounded-full">
           <Folder className="size-4.5" />
         </div>
         <div className="min-w-0">
@@ -888,8 +888,8 @@ function VaultStatistics({
         </div>
       </div>
 
-      <div className="flex items-center gap-3.5 border border-border/70 bg-card/50 px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
-        <div className="flex size-10 shrink-0 items-center justify-center bg-emerald-500/15 text-emerald-400 rounded-full">
+      <div className="flex items-center gap-3.5 border border-border bg-card px-4 py-3 rounded-lg sync-security:border-white/15 sync-security:bg-[#0e1b33]">
+        <div className="flex size-10 shrink-0 items-center justify-center bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 rounded-full">
           <Clock className="size-4.5" />
         </div>
         <div className="min-w-0">
@@ -932,7 +932,7 @@ function CredentialListToolbar({
           placeholder={t('credential-list.cerca-titolo-username-url')}
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="h-10 border-border/70 bg-card/50 pr-24 pl-10 text-sm rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]"
+          className="h-10 border-input bg-card pr-24 pl-10 text-sm rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]"
         />
         <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
           {searchQuery && (
@@ -957,7 +957,7 @@ function CredentialListToolbar({
           <Button
             type="button"
             variant="outline"
-            className="h-10 gap-2 border-border/70 bg-card/50 px-3.5 text-xs font-medium hover:bg-card"
+            className="h-10 gap-2 border-border bg-card px-3.5 text-xs font-medium hover:bg-card"
           >
             <ArrowUpDown className="size-3.5 text-muted-foreground" />
             <span>{currentSortLabel}</span>
@@ -979,7 +979,7 @@ function CredentialListToolbar({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <div className="flex h-10 items-center gap-0.5 border border-border/70 bg-card/50 p-1 rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]">
+      <div className="flex h-10 items-center gap-0.5 border border-border bg-card p-1 rounded-lg sync-security:border-white/20 sync-security:bg-[#0e1b33]">
         <button
           type="button"
           onClick={() => handleViewModeChange('list')}

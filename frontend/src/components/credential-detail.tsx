@@ -919,7 +919,7 @@ function CredentialFieldValue({
           target="_blank"
           rel="noreferrer"
           title={displayValue}
-          className="min-w-0 flex-1 truncate text-sm text-primary underline-offset-4 hover:underline sync-security:text-[#ff9c00]"
+          className="min-w-0 flex-1 truncate text-sm text-brand-ink underline-offset-4 hover:underline sync-security:text-[#ff9c00]"
         >
           {displayValue}
         </a>
